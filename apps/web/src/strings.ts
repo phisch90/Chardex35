@@ -1686,6 +1686,27 @@ export const S = {
     Löschen hier gefahrlos ist — nach dem verlorenen Hike hat er ein Recht darauf,
     dass die App bei so etwas nicht schweigt.
   */
+  /*
+    Gerettete Ausrüstung. Sein Befund: „Idee warum ich keine Dinge mehr im Inventar
+    habe? Also außer waffen." Die Zeilen waren wirklich weg — ein Auftrag des
+    Spielleiters hatte sie ersetzt, weil die Ausrüstung damals zum Aufbau zählte.
+    Seine Arbeit lag als Rettungskopie daneben, nur gab es keinen Weg zurück.
+
+    Die Texte nennen BEIDE Zahlen: „zurückholen" allein ließe ihn raten, ob er etwas
+    gewinnt oder etwas überschreibt. Überschrieben wird hier wirklich.
+  */
+  rescue: {
+    title: "Gerettete Ausrüstung gefunden",
+    why: (kopie: string, ausKopie: number, ziel: string, amBogen: number) =>
+      `In ${kopie} liegen ${ausKopie} Ausrüstungszeilen, in ${ziel} sind es ${amBogen}. Die Kopie ist entstanden, als ein Auftrag deinen Aufbau ersetzt hat — dein Gepäck ist also nicht verloren, es liegt nur daneben.`,
+    action: (ziel: string) => `Ausrüstung nach ${ziel} holen`,
+    busy: "Wird übernommen…",
+    open: "Ansehen",
+    done: (n: number, ziel: string) => `${n} Ausrüstungszeilen nach ${ziel}`,
+    /* Kein „gelöscht" anhängen — hier wurde übernommen. Siehe `useUndo.offer`. */
+    verb: "übernommen",
+  },
+
   cleanup: {
     title: (n: number) => `${n} identische Konfliktkopien gefunden`,
     why: (name: string) =>

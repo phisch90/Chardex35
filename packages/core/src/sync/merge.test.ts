@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   conflictCopiesNeeded,
   conflictCopyName,
+  conflictOrigin,
+  isConflictCopy,
   contentFingerprint,
   mergeDocSets,
   redundantConflictCopies,
@@ -643,5 +645,53 @@ describe("Nachbesserungen aus der Gegenprüfung", () => {
     expect(richtig.conflicts).toHaveLength(1);
     expect(richtig.conflicts[0]?.loser.damage).toBe(13);
     expect(richtig.conflicts[0]?.loserSide).toBe("local");
+  });
+});
+
+/**
+ * Der Rückweg aus einer Konfliktkopie.
+ *
+ * Anlass: sein Gepäck lag nach einem Auftrag in einer Rettungskopie, und die App
+ * bot keinen Weg zurück. Eine Rettung ohne Rückweg ist dieselbe Fehlerfamilie wie
+ * eine Anzeige ohne Aktion — sie weiß, wo die Arbeit liegt, und kann nichts damit
+ * anfangen.
+ */
+describe("conflictOrigin", () => {
+  const hike = { id: "hike", name: "Hike Greatbush" };
+  const ausAuftrag = {
+    id: "hike--sl-auftrag-7",
+    name: "Hike Greatbush (Konflikt Martin, 2026-11-20)",
+  };
+  const ausGeraet = {
+    id: "7f3c1e9a-0000-4000-8000-000000000001",
+    name: "Hike Greatbush (Konflikt iPad, 2026-11-20)",
+  };
+
+  it("die Kopie aus einem Auftrag findet ihren Bogen über die Kennung", () => {
+    expect(conflictOrigin(ausAuftrag, [hike, ausAuftrag])?.id).toBe("hike");
+  });
+
+  it("die Kopie vom Geräte-Abgleich hat keine Kennung — dann zählt der Name", () => {
+    expect(conflictOrigin(ausGeraet, [hike, ausGeraet])?.id).toBe("hike");
+  });
+
+  it("ein gelöschter Bogen ist kein Ziel", () => {
+    const weg = { ...hike, deletedAt: "2026-11-21T10:00:00.000Z" };
+    expect(conflictOrigin(ausAuftrag, [weg, ausAuftrag])).toBeUndefined();
+  });
+
+  it("und eine Kopie zeigt nie auf die nächste Kopie", () => {
+    /*
+      Sonst führte der Rückweg im Kreis: aus der zweiten Kopie in die erste, und
+      sein Gepäck wäre immer noch nicht am Bogen.
+    */
+    const zweite = { id: "x", name: "Hike Greatbush (Konflikt iPhone, 2026-11-21)" };
+    expect(conflictOrigin(zweite, [ausGeraet, zweite])).toBeUndefined();
+  });
+
+  it("isConflictCopy erkennt beide Sorten und lässt den Bogen in Ruhe", () => {
+    expect(isConflictCopy(ausAuftrag.name)).toBe(true);
+    expect(isConflictCopy(ausGeraet.name)).toBe(true);
+    expect(isConflictCopy(hike.name)).toBe(false);
   });
 });

@@ -275,3 +275,81 @@ describe("applyOrder — Grenzen", () => {
     expect(result.next.updatedAt).toBe(CONTEXT.now);
   });
 });
+
+/**
+ * Die AUSRÜSTUNG gehört dem Spieler.
+ *
+ * Diese Regel hat ihn einen Spielabend gekostet, bevor es sie gab: sein Gepäck war
+ * nach einem Auftrag weg, bis auf die Waffen, die der Spielleiter auch hatte. Sie
+ * war nie durch einen Test gesichert — darum konnte sie ihn erwischen.
+ *
+ * Sein Wort dazu: die Ausrüstung soll künftig IHM gehören. Stufen und Talente
+ * vergibt der Tisch, aber Seil, Fackeln und Beute sammelt er zwischen zwei
+ * Aufträgen selbst ein.
+ */
+describe("Die Ausrüstung gehört dem Spieler", () => {
+  const seil = {
+    id: "inv-seil",
+    itemId: "srd:item:rope-hempen-50-ft",
+    qty: 1,
+    slot: "none" as const,
+  };
+  const schwert = {
+    id: "inv-schwert",
+    itemId: "srd:item:longsword",
+    qty: 1,
+    slot: "mainHand" as const,
+  };
+
+  it("ein Auftrag lässt das Gepäck stehen — und bringt trotzdem die neue Stufe", () => {
+    const basis = character({ inventory: [schwert] });
+    /* Er hat am Tisch ein Seil gekauft. */
+    const lokal = character({ ...basis, inventory: [schwert, seil], rev: 5 });
+    /* Der Spielleiter hebt die Stufe und kennt das Seil nicht. */
+    const vomSpielleiter = character({ ...stufe3(basis), inventory: [schwert] });
+
+    const ergebnis = applyOrder(order(vomSpielleiter, basis), lokal, CONTEXT);
+    expect(ergebnis.outcome).toBe("angewendet");
+    if (ergebnis.outcome !== "angewendet") return;
+    expect(ergebnis.next.inventory.map((row) => row.id)).toEqual(["inv-schwert", "inv-seil"]);
+    /* Die andere Hälfte: der Aufbau kommt trotzdem an. */
+    expect(ergebnis.next.levels).toHaveLength(3);
+  });
+
+  it("eine reine Gepäck-Änderung löst KEINE Rettungskopie aus", () => {
+    /*
+      Sie wäre gegenstandslos: der Auftrag kann das Gepäck gar nicht mehr
+      überschreiben, es gibt also nichts zu retten. Eine Kopie nach jedem
+      gekauften Seil wäre genau der Lärm, den das Porträt schon einmal gemacht hat.
+    */
+    const basis = character({ inventory: [schwert] });
+    const lokal = character({ ...basis, inventory: [schwert, seil], rev: 5 });
+    const ergebnis = applyOrder(order(stufe3(basis), basis), lokal, CONTEXT);
+    /*
+      Das `angewendet` IST die Zusage: die Variante mit Kopie heisst
+      `angewendet-mit-kopie` und traegt als einzige ein `rescue`. Der Typ sagt
+      damit mehr als ein Vergleich gegen `undefined` je koennte.
+    */
+    expect(ergebnis.outcome).toBe("angewendet");
+  });
+
+  it("der Fingerabdruck ändert sich durch gekaufte Ausrüstung nicht", () => {
+    const basis = character({ inventory: [schwert] });
+    const nachEinkauf = character({ ...basis, inventory: [schwert, seil], rev: 9 });
+    expect(buildFingerprint(nachEinkauf)).toBe(buildFingerprint(basis));
+  });
+
+  it("GEGENPROBE: an Talenten gebaut, und die Rettungskopie kommt weiter", () => {
+    /*
+      Ohne diese Gegenprobe wäre die Regel oben auch dann grün, wenn gar keine
+      Rettungskopie mehr entstünde — und dann wäre der Schutz für den ECHTEN
+      Aufbau still verschwunden.
+    */
+    const basis = character({});
+    const lokal = character({ ...basis, feats: [{ featId: "srd:feat:dodge" }], rev: 5 });
+    const ergebnis = applyOrder(order(stufe3(basis), basis), lokal, CONTEXT);
+    expect(ergebnis.outcome).toBe("angewendet-mit-kopie");
+    if (ergebnis.outcome !== "angewendet-mit-kopie") return;
+    expect(ergebnis.rescue.feats).toHaveLength(1);
+  });
+});

@@ -97,8 +97,12 @@ den Server; ob das Gerät ihn hat, sagt die Versionsnummer IN der App.
 - **Warnen statt sperren.** Die Engine wendet auch regelwidrige Werte an und meldet
   sie. Der DM hat Recht, nicht die App.
 - **Die Gruppe:** jeder Bogen liegt beim jeweiligen Spieler, Link + Kennwort sind die
-  Zugangsdaten. Der Spielleiter besitzt den AUFBAU (Stufen, Talente, Ausrüstung), der
-  Spieler den SPIELZUSTAND (Schaden, verbrauchte Zauber, Zähler, Notizen).
+  Zugangsdaten. Der Spielleiter besitzt den AUFBAU (Stufen, Talente), der Spieler den
+  SPIELZUSTAND (Schaden, verbrauchte Zauber, Zähler, Notizen) — **und seit dem Tag, an
+  dem sein Gepäck verschwand, auch die AUSRÜSTUNG.** Hier stand sie beim Aufbau, und ein
+  Auftrag hat sie regelkonform ersetzt; seine Entscheidung dazu steht im eigenen
+  Abschnitt weiter unten. Der Preis ist mitgenannt: der Spielleiter kann ihm damit auch
+  keine Ausrüstung mehr schicken.
 
 ## Die Fehlerfamilie dieses Projekts
 
@@ -3672,6 +3676,122 @@ nicht in der App liegt — dieselbe Sorte wie jede tote Sonde, die auf die falsc
 Stelle zeigt. **Wer den gemeinsamen Stand anfasst, stellt ihn zurück:** eine Kopie
 vorher, ein Zurücklegen im `finally`, auch wenn die Strecke abbricht.
 
+## „Keine Dinge mehr im Inventar, außer Waffen" — die Ausrüstung gehört dem SPIELER
+
+Sein Befund: **„Idee warum ich keine Dinge mehr im Inventar habe? Also außer
+waffen."**
+
+Die erste Frage war nicht, warum etwas fehlt, sondern ob die Anzeige überhaupt
+etwas verstecken KANN — davon hängt alles ab: ist es die Anzeige, ist es reparabel;
+sind es die Daten, muss man sie zurückholen.
+
+### Erst messen, dann vermuten
+
+Der Ausrüstungs-Reiter lief gegen sieben böse Fälle: ein **angelegter** Behälter mit
+Inhalt · eine `containerId`, die **ins Leere** zeigt · eine, die auf eine Zeile
+zeigt, die **kein Behälter mehr** ist · ein Gegenstand, den das **Kompendium nicht
+kennt** · eine reine **Freitext-Zeile**. **Alle sieben wurden angezeigt.** Dazu
+fällt `hydrateCharacterRow` bei einem Schema-Fehler auf die ROHDATEN zurück, statt
+die Liste zu leeren.
+
+Damit war belegt: die Zeilen waren wirklich weg, und die Suche konnte an die
+richtige Stelle gehen. Der Bereich war seit dem Verlust der rund 103 Teststrecken
+völlig ungeprüft — es gab nicht einmal eine Bogendatei mit einem Behälter.
+
+### Die Ursache war eine ZUORDNUNG, kein Fehler
+
+`inventory` zählte zum **Aufbau**, und der Aufbau gehört dem Spielleiter
+(`PLAY_STATE_FIELDS` in `group/orders.ts`). Ein Auftrag von Martin ersetzte sein
+Gepäck also regelkonform durch dessen Fassung — die Waffen hatte Martin auch, den
+Rest nicht. Nichts war kaputt; die Zuordnung war falsch.
+
+**Seine Entscheidung: die Ausrüstung gehört künftig IHM.** Stufen und Talente
+vergibt der Tisch, aber Seil, Fackeln und Beute sammelt er zwischen zwei Aufträgen
+selbst ein. Ein Feld, das sich am Spieltisch ständig ändert, kann nicht dem
+gehören, der nur zwischendurch einen Auftrag schickt. Der Preis steht dabei und
+wurde ihm vorher gesagt: **Martin kann ihm damit auch keine Ausrüstung mehr
+schicken.**
+
+Zwei Folgen, beide gewollt: ein Auftrag fasst das Gepäck nie wieder an, und eine
+Gepäck-Änderung löst auch keine Rettungskopie mehr aus — sie wäre gegenstandslos.
+
+**Und die Regel war NIE durch einen Test gesichert.** Genau deshalb konnte sie ihn
+erwischen: `orders.test.ts` prüfte Schaden, Zauberplätze und Zähler, aber kein
+einziges Mal das Gepäck. Jetzt vier Prüfungen, mit der Gegenprobe (an Talenten
+gebaut → die Rettungskopie kommt weiter), damit der Schutz für den ECHTEN Aufbau
+nicht still verschwindet.
+
+### Die zweite Hälfte: eine Rettung ohne Rückweg ist keine
+
+Seine Arbeit war nie verloren — sie lag als **Rettungskopie** daneben, genau wie
+vorgesehen. Nur gab es **keinen Weg zurück**: die App wusste, wo sein Gepäck liegt,
+und konnte nichts damit anfangen. Das ist dieselbe Fehlerfamilie wie eine Anzeige
+ohne Aktion, nur mit seinen Daten statt mit einer Zahl.
+
+Gebaut als Karte **oben** in der Liste (nicht unten bei den Entwürfen: wer seine
+Sachen vermisst, soll sie finden, ohne an allem vorbeizuscrollen) mit einem Knopf
+„Ausrüstung nach … holen". Drei Entscheidungen sind eine Notiz wert:
+
+- **Die Karte nennt BEIDE Zahlen** („in der Kopie 7, am Bogen 2"). „Zurückholen"
+  allein ließe ihn raten, ob er etwas gewinnt oder etwas überschreibt — und
+  überschrieben wird hier wirklich.
+- **Sie erscheint nur, wo es etwas zu holen GIBT**, und verschwindet, sobald beide
+  Gepäcke gleich sind. Ein Knopf ohne Wirkung ist schlimmer als keiner.
+- **Der Rückweg kennt zwei Sorten Kopien** (`conflictOrigin` in `sync/merge.ts`):
+  die aus einem AUFTRAG heißt `<kennung>--sl-<auftrag>` und trägt damit eine harte
+  Herkunft; die vom GERÄTE-Abgleich bekommt eine frische Kennung und hat gar keine
+  Spur — dort bleibt nur der Name ohne Anhängsel. Harte Herkunft zuerst, Name als
+  Rückfall, und nie von einer Kopie auf die nächste.
+
+### Siebzehnte Falle: die Rücknahme stand in dem, was verschwindet
+
+Die `UndoBar` steckte zuerst IN der Rettungskarte. Und diese Karte verschwindet
+**genau dann, wenn der Knopf gewirkt hat** — die Gepäcke sind dann gleich, der Fall
+fällt aus der Liste, die Karte wird abgeräumt. Die Rücknahme wäre also in derselben
+Zehntelsekunde weg gewesen, in der man sie braucht.
+
+Also wörtlich der Fehler, gegen den diese ganze Runde gebaut ist: **eine Rettung
+ohne Rückweg.** Sie wohnt jetzt auf SEITENebene, wie das Aktions-Blatt — und dessen
+Kommentar sagt dasselbe seit Monaten: „Ein Dialog in einem Listeneintrag stirbt mit
+jeder Umsortierung der Liste."
+
+Gefunden hat es die Teststrecke, nicht das Nachdenken. Und zwar auf dem Umweg: die
+erste Fassung der Strecke prüfte die Rücknahme erst NACH einem Seitenwechsel und
+meldete die App als falsch. Beide waren falsch, und sie hätten sich gegenseitig
+verdeckt — die Sonde prüfte zum falschen Zeitpunkt, die App konnte es zu keinem.
+Jetzt wird der Moment geprüft, in dem er sie braucht: direkt nach dem Tap.
+
+### Eine Ausnahmeliste, die eine Zusage ist und kein Loch
+
+`e2eFixtures.test.ts` verlangt, dass jede `srd:`-Kennung einer Bogendatei wirklich
+in den Packs steht — sonst fällt eine veraltete Kennung beim Import leise aus, und
+die Strecke klagt danach die App an einer Stelle an, an der sie recht hat.
+
+Die neue Bogendatei `hartprobe.json` trägt aber eine **absichtlich** unbekannte
+Kennung: ohne sie ließe sich nicht messen, dass ein Gegenstand ohne
+Kompendium-Eintrag trotzdem in der Liste stehen bleibt. Sie steht deshalb in einer
+Liste mit Datei, Kennung und GRUND — und dazu eine Gegenprobe, dass jeder Eintrag
+dieser Liste wirklich vorkommt. Ungenannt wäre die Ausnahme ein Loch; benannt und
+nachgeprüft ist sie eine Zusage.
+
+### Was die Sonden gekostet haben
+
+- **`applyOrder(order, local, context)`**, nicht umgekehrt. Drei meiner neuen Tests
+  fielen mit „Cannot read properties of undefined" um — und der Fehler zeigte auf
+  die Funktion, die recht hatte.
+- **`OrderOutcome` ist eine Vereinigung.** `ergebnis.next` gibt es nur in zwei der
+  fünf Zweige; `vitest` war grün, `tsc` nicht. Wieder der Grund, warum beide
+  laufen. Nebenbei ist die Prüfung dadurch schärfer geworden: statt
+  `rescue === undefined` steht da jetzt das `outcome`, und der Typ sagt mehr als
+  jeder Vergleich.
+- **`exactOptionalPropertyTypes` unterscheidet `deletedAt?: string` von
+  `deletedAt?: string | undefined`.** Ohne das `| undefined` passte kein echter
+  `Character` auf die Schranke von `conflictOrigin`, und der Fehler erschien erst
+  beim Aufrufer — weit weg von seiner Ursache.
+- **Und die neunte Falle wieder:** `hasText` prüft `textContent`, und das verkettet
+  die ganze Karte. `^Rettungsprobe$` traf nichts, ein blosses `/Rettungsprobe/`
+  hätte auch die Kopie getroffen. Geöffnet wird über die KENNUNG.
+
 ## Noch offen
 - **Die Dichte-Regel gilt für den BOGEN, nicht für die Übersichtsseite.**
   `ui/dense.ts` ist die eine Stelle für den Bogen — `pages/CharacterOverview.tsx` trägt
@@ -3697,7 +3817,7 @@ vorher, ein Zurücklegen im `finally`, auch wenn die Strecke abbricht.
   Übersichtsseite anfasst, zieht sie gerade.
 - **Rund 103 Teststrecken sind verloren** (eigener Abschnitt darüber). Ungeprüft sind
   damit die Bereiche, die in dieser Datei beschrieben, aber nicht mehr abgedeckt sind:
-  die vier Papiere und die elf Klassenfarben, das Ziehen im Gepäck, die Behälter, das
+  die vier Papiere und die elf Klassenfarben, das Ziehen im Gepäck, das
   Anlegen über die Marke, der Talentfilter, die Kacheln von Volk und Klasse, das Wischen
   zwischen Reitern, der Fight-Club-Import, die
   Warnungen bei offenen Punkten, die halben Ränge, die Talent-Modifikatoren, die eigenen

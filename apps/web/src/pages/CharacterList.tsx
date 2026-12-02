@@ -6,6 +6,8 @@ import {
   groupByCampaign,
   openWork,
   readOrderMarker,
+  conflictOrigin,
+  isConflictCopy,
   redundantConflictCopies,
   stripConflictSuffix,
   type Character,
@@ -21,10 +23,19 @@ import { campaignLook } from "../ui/campaignColors.js";
 import { cardTier, type CardTier } from "../ui/cardTier.js";
 import { CharacterActionsSheet, DiscardDraftButton } from "../ui/CharacterActions.js";
 import { BulkDeleteBar } from "../ui/BulkDelete.js";
+import { UndoBar, useUndo } from "../ui/UndoBar.js";
+import { reportSaveFailure } from "../lib/saveError.js";
 import { useCachedShelves } from "../group/useGroup.js";
 
 export function CharacterListPage() {
   const characters = useCharacters();
+
+  /*
+    Die Ruecknahme der geretteten Ausruestung wohnt HIER und nicht in der Karte:
+    die Karte verschwindet genau dann, wenn der Knopf gewirkt hat (beide Gepaecke
+    sind dann gleich), und haette die Leiste mitgenommen.
+  */
+  const undo = useUndo();
 
   // Entwürfe stehen unten in ihrem eigenen Abschnitt — die Liste soll nach
   // den echten Figuren aussehen, nicht nach einer Werkbank.
@@ -132,6 +143,19 @@ export function CharacterListPage() {
 
       <ConflictCleanupCard characters={characters ?? []} />
 
+      {/*
+        Gerettete Ausrüstung — der Rückweg aus einer Konfliktkopie.
+
+        Anlass war sein Befund: „Idee warum ich keine Dinge mehr im Inventar habe?
+        Also außer waffen." Das Gepäck lag vollständig in einer Rettungskopie, und
+        die App bot keinen Weg zurück: sie hatte seine Arbeit gesichert und ließ ihn
+        damit allein. Dieselbe Fehlerfamilie wie eine Anzeige ohne Aktion.
+
+        Die Karte steht OBEN und nicht unten bei den Entwürfen: wer seine Sachen
+        vermisst, soll sie finden, ohne an der ganzen Liste vorbeizuscrollen.
+      */}
+      <RescueInventoryCards characters={characters ?? []} onOffer={undo.offer} />
+
       {characters === undefined && <p className="text-slate-400">{S.misc.loading}</p>}
       {characters?.length === 0 && (
         <p className="py-10 text-center text-slate-400">{S.misc.noCharacters}</p>
@@ -190,6 +214,8 @@ export function CharacterListPage() {
         weil das Tippen die Abschnitte umbaute. Hier oben ist es von der Liste
         entkoppelt, und es gibt garantiert nur eine Instanz statt einer je Bogen.
       */}
+      <UndoBar pending={undo.pending} onUndo={undo.undo} onDismiss={undo.dismiss} />
+
       {openCharacter !== undefined && (
         <CharacterActionsSheet
           character={openCharacter}
@@ -718,5 +744,154 @@ function DraftRow({ draft, origin }: { draft: Character; origin: Character | und
       </div>
       {note !== null && <p className="mt-1 text-xs text-amber-400">{note}</p>}
     </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Gerettete Ausrüstung aus einer Konfliktkopie zurückholen
+// ---------------------------------------------------------------------------
+
+/**
+ * Sein Befund: „Idee warum ich keine Dinge mehr im Inventar habe? Also außer
+ * waffen."
+ *
+ * Gemessen war die Anzeige unschuldig — sie kann keine Gepäckzeile verschlucken
+ * (`e2e/strecken/behaelter.mjs`, sieben böse Fälle). Die Zeilen waren wirklich
+ * weg: die Ausrüstung zählte als AUFBAU, der Aufbau gehört dem Spielleiter, und
+ * ein Auftrag hatte sie ersetzt. Seine Arbeit war dabei NICHT verloren — sie lag
+ * als Rettungskopie daneben —, aber es gab keinen Weg, sie zurückzuholen.
+ *
+ * Eine Rettung ohne Rückweg ist dieselbe Fehlerfamilie wie eine Anzeige ohne
+ * Aktion: die App weiß, wo seine Arbeit liegt, und kann nichts damit anfangen.
+ *
+ * Seitdem gehört die Ausrüstung dem SPIELER (`PLAY_STATE_FIELDS` im Kern), das
+ * kann also nicht wieder passieren. Diese Karte ist der Rückweg für das, was
+ * schon passiert IST — und sie verschwindet von allein, sobald nichts mehr
+ * zurückzuholen ist.
+ */
+function RescueInventoryCards({
+  characters,
+  onOffer,
+}: {
+  characters: Character[];
+  onOffer: (label: string, restore: () => void, verb?: string) => void;
+}) {
+  const faelle = useMemo(() => {
+    return characters
+      .filter((c) => c.deletedAt === undefined && isConflictCopy(c.name))
+      .map((kopie) => ({ kopie, ziel: conflictOrigin(kopie, characters) }))
+      .filter(
+        (fall): fall is { kopie: Character; ziel: Character } =>
+          fall.ziel !== undefined &&
+          /*
+            Angeboten wird nur, wo es etwas zu holen GIBT. Ein Knopf, der nichts
+            ändert, ist schlimmer als keiner — und bei gleichem Gepäck wäre die
+            Karte nur noch Lärm in der Liste.
+          */
+          JSON.stringify(fall.kopie.inventory) !== JSON.stringify(fall.ziel.inventory),
+      );
+  }, [characters]);
+
+  if (faelle.length === 0) return null;
+  return (
+    <>
+      {faelle.map((fall) => (
+        <RescueInventoryCard
+          key={fall.kopie.id}
+          kopie={fall.kopie}
+          ziel={fall.ziel}
+          onOffer={onOffer}
+        />
+      ))}
+    </>
+  );
+}
+
+/*
+  Die Ruecknahme-Leiste steht NICHT hier, sondern auf Seitenebene — und das ist aus
+  Schaden gelernt, zweimal.
+
+  Erstens hat dieses Projekt die Lehre schon aufgeschrieben: ein Dialog in einem
+  Listeneintrag stirbt mit jeder Umsortierung der Liste (siehe das Aktions-Blatt
+  oben). Zweitens ist es hier noch schaerfer: diese Karte verschwindet GENAU DANN,
+  wenn der Knopf gewirkt hat — die Gepaecklisten sind dann gleich, der Fall faellt
+  aus der Liste, die Karte wird abgeraeumt. Eine Ruecknahme in der Karte waere also
+  in derselben Zehntelsekunde weg, in der man sie braeuchte.
+
+  Das ist dieselbe Fehlerfamilie, gegen die diese ganze Runde gebaut ist: eine
+  Rettung ohne Rueckweg. Gefunden hat es die Teststrecke, nicht das Nachdenken.
+*/
+function RescueInventoryCard({
+  kopie,
+  ziel,
+  onOffer,
+}: {
+  kopie: Character;
+  ziel: Character;
+  onOffer: (label: string, restore: () => void, verb?: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const holen = async () => {
+    setBusy(true);
+    /*
+      Der vorherige Stand wird VOR dem Schreiben festgehalten — sonst gäbe es
+      nichts zurückzunehmen. Geklont, weil die Zeile aus der Datenbank kommt.
+    */
+    const vorher = structuredClone(ziel.inventory);
+    const neue = structuredClone(kopie.inventory);
+    const write = () => CharacterRepo.mutate(ziel.id, (c) => void (c.inventory = neue));
+    try {
+      await write();
+      onOffer(
+        S.rescue.done(neue.length, ziel.name),
+        () => {
+          const zurueck = () =>
+            CharacterRepo.mutate(ziel.id, (c) => void (c.inventory = vorher));
+          void zurueck().catch((error: unknown) =>
+            reportSaveFailure(S.rescue.title, error, zurueck),
+          );
+        },
+        S.rescue.verb,
+      );
+    } catch (error) {
+      reportSaveFailure(S.rescue.title, error, write);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Card className="mb-2 border-emerald-800 bg-emerald-950/30">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-emerald-100">{S.rescue.title}</div>
+            {/*
+              Die ZAHLEN stehen dabei, und zwar beide. „Ausrüstung zurückholen"
+              allein ließe ihn raten, ob er etwas gewinnt oder etwas überschreibt —
+              und überschrieben wird hier wirklich.
+            */}
+            <p className="mt-0.5 text-xs leading-snug text-emerald-200/80">
+              {S.rescue.why(kopie.name, kopie.inventory.length, ziel.name, ziel.inventory.length)}
+            </p>
+          </div>
+          <Link
+            to="/charaktere/$charId"
+            params={{ charId: kopie.id }}
+            className="shrink-0 rounded-lg border border-emerald-700 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-900/60"
+          >
+            {S.rescue.open}
+          </Link>
+        </div>
+        <button
+          onClick={() => void holen()}
+          disabled={busy}
+          className="mt-2 w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-60"
+        >
+          {busy ? S.rescue.busy : S.rescue.action(ziel.name)}
+        </button>
+      </Card>
+    </>
   );
 }

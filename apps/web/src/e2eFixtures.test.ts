@@ -85,6 +85,24 @@ describe("Bogendateien der Teststrecken", () => {
     expect(envelope.characters.length + envelope.homebrewEntities.length).toBeGreaterThan(0);
   });
 
+  /*
+    ABSICHTLICH unbekannte Kennungen — mit Datei, Kennung und Grund, damit niemand
+    sie für einen Rest hält und „aufräumt".
+
+    Eine Ausnahmeliste ist hier das Richtige und kein Loch: die Schranke soll
+    verhindern, dass eine VERALTETE Kennung still durchrutscht und die Strecke
+    danach die App an einer Stelle anklagt, an der sie recht hat. Eine Zeile, die
+    genau diesen Fall PRÜFEN soll, braucht sie dagegen — sonst liesse sich nicht
+    messen, dass ein Gegenstand ohne Kompendium-Eintrag trotzdem in der Liste
+    stehen bleibt. Ungenannt wäre sie ein Loch; benannt ist sie eine Zusage.
+  */
+  const ABSICHTLICH_UNBEKANNT = new Map<string, string>([
+    [
+      "hartprobe.json: srd:item:gibt-es-nicht-mehr",
+      "prüft, dass eine Gepäckzeile ohne Kompendium-Eintrag nicht aus der Liste fällt",
+    ],
+  ]);
+
   it("jede srd-Kennung steht wirklich in den Packs", () => {
     const ids = packIds();
     expect(ids.size).toBeGreaterThan(2000);
@@ -92,10 +110,29 @@ describe("Bogendateien der Teststrecken", () => {
     for (const name of dateien) {
       const roh = JSON.parse(readFileSync(join(FIXTURES, name), "utf8")) as unknown;
       for (const kennung of kennungen(roh)) {
-        if (kennung.startsWith("srd:") && !ids.has(kennung)) fehlend.push(`${name}: ${kennung}`);
+        const eintrag = `${name}: ${kennung}`;
+        if (kennung.startsWith("srd:") && !ids.has(kennung) && !ABSICHTLICH_UNBEKANNT.has(eintrag)) {
+          fehlend.push(eintrag);
+        }
       }
     }
     expect(fehlend).toEqual([]);
+  });
+
+  /*
+    Und die Gegenprobe zur Ausnahmeliste: jeder Eintrag darin muss WIRKLICH
+    vorkommen. Sonst bleibt eine Ausnahme stehen, nachdem die Bogendatei längst
+    anders aussieht — und deckt beim nächsten Mal etwas zu, das niemand gemeint hat.
+  */
+  it("und jede benannte Ausnahme kommt wirklich vor", () => {
+    const vorhanden = new Set<string>();
+    for (const name of dateien) {
+      const roh = JSON.parse(readFileSync(join(FIXTURES, name), "utf8")) as unknown;
+      for (const kennung of kennungen(roh)) vorhanden.add(`${name}: ${kennung}`);
+    }
+    for (const [eintrag, grund] of ABSICHTLICH_UNBEKANNT) {
+      expect(vorhanden.has(eintrag), `${eintrag} (${grund}) steht in keiner Bogendatei`).toBe(true);
+    }
   });
 
   it("Homebrew nur unter hb:, und keine fremden Kennungsräume", () => {

@@ -89,6 +89,57 @@ export function conflictCopyName(name: string, from: string, day: string): strin
   return `${stripConflictSuffix(name)} (Konflikt ${plain(from)}, ${plain(day)})`;
 }
 
+/** Ist dieser Bogen eine Konfliktkopie? Erkannt am Anhaengsel, nicht an der Kennung. */
+export function isConflictCopy(name: string): boolean {
+  return stripConflictSuffix(name) !== name.trim();
+}
+
+/**
+ * Zu welchem Bogen gehört diese Konfliktkopie?
+ *
+ * Gebraucht, seit sein Gepäck in einer Kopie lag und die App keinen Weg zurück
+ * anbot: sie hatte seine Arbeit gerettet und ließ ihn damit allein. Eine Rettung
+ * ohne Rückweg ist dieselbe Familie wie eine Anzeige ohne Aktion.
+ *
+ * ZWEI Wege, weil es zwei Sorten Kopien gibt und nur eine davon eine Spur trägt:
+ *
+ * 1. Die Kopie aus einem AUFTRAG des Spielleiters heißt `<kennung>--sl-<auftrag>`
+ *    (siehe `group/orders.ts`). Der Teil davor IST der ursprüngliche Bogen — das
+ *    ist die harte Herkunft, und sie wird zuerst gefragt.
+ * 2. Die Kopie aus dem GERÄTE-Abgleich bekommt eine frische Kennung
+ *    (`crypto.randomUUID()` in `sync/sync.ts`) und hat damit gar keine Spur. Dort
+ *    bleibt nur der Name ohne Anhängsel — weniger sicher, deshalb der zweite Weg
+ *    und nicht der erste.
+ *
+ * Gefunden wird nur ein Bogen, der SELBST keine Kopie ist und nicht gelöscht:
+ * sonst zeigte der Rückweg von einer Kopie auf die nächste.
+ */
+/*
+  `deletedAt?: string | undefined` und nicht `deletedAt?: string`: dieses Paket
+  laeuft mit `exactOptionalPropertyTypes`, und dort sind die beiden NICHT dasselbe.
+  Ohne das `| undefined` passt ein echter `Character` nicht auf die Schranke, und
+  der Fehler erscheint erst beim Aufrufer — weit weg von seiner Ursache.
+*/
+export function conflictOrigin<
+  T extends { id: string; name: string; deletedAt?: string | undefined },
+>(
+  copy: T,
+  all: readonly T[],
+): T | undefined {
+  const taugt = (row: T) =>
+    row.id !== copy.id && row.deletedAt === undefined && !isConflictCopy(row.name);
+
+  const trennung = copy.id.indexOf("--sl-");
+  if (trennung > 0) {
+    const kennung = copy.id.slice(0, trennung);
+    const treffer = all.find((row) => row.id === kennung && taugt(row));
+    if (treffer !== undefined) return treffer;
+  }
+
+  const name = stripConflictSuffix(copy.name);
+  return all.find((row) => taugt(row) && row.name.trim() === name);
+}
+
 /**
  * Fingerabdruck des INHALTS: ohne Sync-Buchhaltung, ohne id und ohne das
  * Konflikt-Anhängsel am Namen. Beantwortet die Frage „habe ich diesen Stand

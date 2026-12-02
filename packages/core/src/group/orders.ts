@@ -45,6 +45,29 @@ const PLAY_STATE_FIELDS = [
     dem Spieler, und ein ermüdeter Wirker darf keine Rettungskopie auslösen.
   */
   "spellcraftExhaustion",
+  /*
+    Die AUSRÜSTUNG gehört dem Spieler — seine Entscheidung nach dem Tag, an dem
+    sein Gepäck verschwand: „Idee warum ich keine Dinge mehr im Inventar habe?
+    Also außer waffen."
+
+    Sie stand bis dahin beim Aufbau, also beim Spielleiter, und ein Auftrag
+    ersetzte sie stillschweigend. Das war nicht falsch gebaut — es war eine
+    falsche Zuordnung: Stufen und Talente vergibt der Tisch, aber Seil, Fackeln
+    und Beute sammelt er zwischen zwei Aufträgen selbst ein. Ein Feld, das sich
+    am Spieltisch ständig ändert, kann nicht dem gehören, der nur zwischendurch
+    einen Auftrag schickt.
+
+    Zwei Folgen, und beide sind gewollt:
+
+    1. Ein Auftrag fasst das Gepäck nie wieder an.
+    2. Eine Änderung am Gepäck löst auch keine Rettungskopie mehr aus (der
+       Fingerabdruck unten überspringt diese Felder) — sie wäre gegenstandslos,
+       denn es gibt nichts mehr zu retten.
+
+    Der Preis steht dabei: der Spielleiter kann ihm damit auch keine Ausrüstung
+    mehr SCHICKEN. Das ist ihm so gesagt worden und von ihm so gewählt.
+  */
+  "inventory",
 ] as const satisfies readonly (keyof Character)[];
 
 /**
