@@ -1,0 +1,169 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-08-23T00:00:00.000Z",
+  "app": "chardex35",
+  "homebrewEntities": [
+    {
+      "id": "hb:deity:kriegsgott-probe",
+      "kind": "deity",
+      "name": "Probegott",
+      "source": "homebrew",
+      "schemaVersion": 1,
+      "rev": 1,
+      "updatedAt": "",
+      "tags": [],
+      "effects": [],
+      "description": "Eine erfundene Gottheit fuer die Teststrecken. Die Namen der D&D-Goetter stehen nicht im freien SRD und gehoeren deshalb nicht ins Repo - sein Tisch legt seine eigenen als Homebrew an, und genau diesen Weg prueft die Strecke.",
+      "data": {
+        "domainIds": [
+          "srd:spelllist:domain-good",
+          "srd:spelllist:domain-healing",
+          "srd:spelllist:domain-war"
+        ],
+        "favoredWeaponId": "srd:item:halberd",
+        "favoredWeaponName": "Halbarte",
+        "alignment": "LG"
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "e2e-gepaeck-0000-4000-8000-000000000001",
+      "rev": 1,
+      "name": "Gepaeckprobe",
+      "raceId": "srd:race:human",
+      "deityRef": "hb:deity:kriegsgott-probe",
+      "deity": "Probegott",
+      "abilities": {
+        "base": {
+          "str": 16,
+          "dex": 13,
+          "con": 14,
+          "int": 10,
+          "wis": 14,
+          "cha": 14
+        }
+      },
+      "levels": [
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        }
+      ],
+      "domains": [
+        {
+          "classId": "srd:class:cleric",
+          "spellListId": "srd:spelllist:domain-healing"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "spellListId": "srd:spelllist:domain-war"
+        }
+      ],
+      "feats": [
+        {
+          "featId": "srd:feat:dodge",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:extra-turning",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:improved-initiative",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:power-attack",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:weapon-focus",
+          "choiceRef": "srd:item:sword-short",
+          "choice": "Kurzschwert",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:weapon-focus",
+          "choiceRef": "srd:item:greatsword",
+          "choice": "Zweihaender",
+          "extraEffects": []
+        }
+      ],
+      "inventory": [
+        {
+          "id": "inv-waffe",
+          "itemId": "srd:item:longsword",
+          "qty": 1,
+          "slot": "mainHand"
+        },
+        {
+          "id": "inv-ruestung",
+          "itemId": "srd:item:chain-shirt",
+          "qty": 1,
+          "slot": "armor"
+        },
+        {
+          "id": "inv-rucksack",
+          "itemId": "srd:item:backpack-empty",
+          "qty": 1,
+          "slot": "none",
+          "container": {
+            "weightless": false
+          }
+        },
+        {
+          "id": "inv-seil",
+          "itemId": "srd:item:rope-hempen-50-ft",
+          "qty": 1,
+          "slot": "none",
+          "containerId": "inv-rucksack"
+        },
+        {
+          "id": "inv-ration",
+          "itemId": "srd:item:rations-trail-per-day",
+          "qty": 5,
+          "slot": "none",
+          "containerId": "inv-rucksack"
+        },
+        {
+          "id": "inv-fackel",
+          "itemId": "srd:item:torch",
+          "qty": 3,
+          "slot": "none",
+          "containerId": "inv-rucksack"
+        },
+        {
+          "id": "inv-schlauch",
+          "itemId": "srd:item:waterskin",
+          "qty": 1,
+          "slot": "none"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-08-23T00:00:00.000Z",
+  "app": "chardex35",
+  "homebrewEntities": [
+    {
+      "id": "hb:deity:kriegsgott-probe",
+      "kind": "deity",
+      "name": "Probegott",
+      "source": "homebrew",
+      "schemaVersion": 1,
+      "rev": 1,
+      "updatedAt": "",
+      "tags": [],
+      "effects": [],
+      "description": "Eine erfundene Gottheit fuer die Teststrecken. Die Namen der D&D-Goetter stehen nicht im freien SRD und gehoeren deshalb nicht ins Repo - sein Tisch legt seine eigenen als Homebrew an, und genau diesen Weg prueft die Strecke.",
+      "data": {
+        "domainIds": [
+          "srd:spelllist:domain-good",
+          "srd:spelllist:domain-healing",
+          "srd:spelllist:domain-war"
+        ],
+        "favoredWeaponId": "srd:item:halberd",
+        "favoredWeaponName": "Halbarte",
+        "alignment": "LG"
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "e2e-gepaeck-0000-4000-8000-000000000002",
+      "rev": 1,
+      "name": "Hartprobe",
+      "raceId": "srd:race:human",
+      "deityRef": "hb:deity:kriegsgott-probe",
+      "deity": "Probegott",
+      "abilities": {
+        "base": {
+          "str": 16,
+          "dex": 13,
+          "con": 14,
+          "int": 10,
+          "wis": 14,
+          "cha": 14
+        }
+      },
+      "levels": [
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:fighter",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "hpRoll": "max"
+        }
+      ],
+      "domains": [
+        {
+          "classId": "srd:class:cleric",
+          "spellListId": "srd:spelllist:domain-healing"
+        },
+        {
+          "classId": "srd:class:cleric",
+          "spellListId": "srd:spelllist:domain-war"
+        }
+      ],
+      "feats": [
+        {
+          "featId": "srd:feat:dodge",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:extra-turning",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:improved-initiative",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:power-attack",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:weapon-focus",
+          "choiceRef": "srd:item:sword-short",
+          "choice": "Kurzschwert",
+          "extraEffects": []
+        },
+        {
+          "featId": "srd:feat:weapon-focus",
+          "choiceRef": "srd:item:greatsword",
+          "choice": "Zweihaender",
+          "extraEffects": []
+        }
+      ],
+      "inventory": [
+        {
+          "id": "w1",
+          "itemId": "srd:item:longsword",
+          "qty": 1,
+          "slot": "mainHand"
+        },
+        {
+          "id": "ruck",
+          "itemId": "srd:item:backpack-empty",
+          "qty": 1,
+          "slot": "worn",
+          "container": {
+            "weightless": false
+          }
+        },
+        {
+          "id": "k1",
+          "itemId": "srd:item:rope-hempen-50-ft",
+          "qty": 1,
+          "slot": "none",
+          "containerId": "ruck"
+        },
+        {
+          "id": "k2",
+          "itemId": "srd:item:torch",
+          "qty": 3,
+          "slot": "none",
+          "containerId": "gibt-es-nicht"
+        },
+        {
+          "id": "k3",
+          "itemId": "srd:item:waterskin",
+          "qty": 1,
+          "slot": "none",
+          "containerId": "w1"
+        },
+        {
+          "id": "k4",
+          "itemId": "srd:item:gibt-es-nicht-mehr",
+          "qty": 1,
+          "slot": "none"
+        },
+        {
+          "id": "k5",
+          "customName": "Brief vom Baron",
+          "qty": 1,
+          "slot": "none"
+        }
+      ]
+    }
+  ]
+}
