@@ -1697,8 +1697,20 @@ export const S = {
   */
   rescue: {
     title: "Gerettete Ausrüstung gefunden",
-    why: (kopie: string, ausKopie: number, ziel: string, amBogen: number) =>
-      `In ${kopie} liegen ${ausKopie} Ausrüstungszeilen, in ${ziel} sind es ${amBogen}. Die Kopie ist entstanden, als ein Auftrag deinen Aufbau ersetzt hat — dein Gepäck ist also nicht verloren, es liegt nur daneben.`,
+    /*
+      Die HERKUNFT gehört in den Satz, und zwar die richtige. Hier stand fest
+      „als ein Auftrag deinen Aufbau ersetzt hat" — seit eine ältere Datei als
+      eigener Bogen behalten wird, ist das bei der Hälfte aller Kopien falsch.
+      Ein Text, der der Sache neben sich widerspricht, ist schlimmer als keiner;
+      gefunden hat das ein Bildschirmfoto und kein Test.
+    */
+    why: (kopie: string, ausKopie: number, ziel: string, amBogen: number, woher: string) =>
+      `In ${kopie} liegen ${ausKopie} Ausrüstungszeilen, in ${ziel} sind es ${amBogen}. Die Kopie ${woher} — dein Gepäck ist also nicht verloren, es liegt nur daneben.`,
+    /* Welche Herkunft gilt, entscheidet `conflictOriginKind` — hier steht nur der Satz dazu. */
+    fromOrder: "ist entstanden, als ein Auftrag deinen Aufbau ersetzt hat",
+    fromFile: "kommt aus einer Datei, die du eingelesen hast",
+    fromSync: (geraet: string | undefined) =>
+      geraet === undefined ? "kommt vom Abgleich" : `kommt vom Abgleich mit ${geraet}`,
     action: (ziel: string) => `Ausrüstung nach ${ziel} holen`,
     busy: "Wird übernommen…",
     open: "Ansehen",

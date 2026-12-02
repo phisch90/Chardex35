@@ -150,6 +150,14 @@ export async function importiere(page, name) {
   const datei = join(E2E_DIR, "fixtures", `${name}.json`);
   if (!existsSync(datei)) throw new Error(`Bogendatei fehlt: ${datei}`);
   const feld = page.locator('input[type=file][accept*="json"]').first();
+  /*
+    Warten, aber nicht schweigen. Das Feld steht erst da, wenn die Liste gerendert
+    ist — beim dritten Browser einer Strecke dauert das laenger als beim ersten,
+    und ein sofortiges `count()` traf gelegentlich daneben. Geworfen wird trotzdem:
+    eine Hilfe, die still scheitert, meldet den Fehler an der naechsten Stelle, an
+    die sie zufaellig schaut.
+  */
+  await feld.waitFor({ state: "attached", timeout: 20000 }).catch(() => {});
   if ((await feld.count()) === 0) throw new Error("kein Import-Feld auf der Startseite");
   await feld.setInputFiles(datei);
   await page.waitForTimeout(2500);

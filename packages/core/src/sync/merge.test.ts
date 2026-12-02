@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   conflictCopiesNeeded,
   conflictCopyName,
+  conflictSource,
+  conflictOriginKind,
+  CONFLICT_FROM_FILE,
   conflictOrigin,
   isConflictCopy,
   contentFingerprint,
@@ -656,6 +659,58 @@ describe("Nachbesserungen aus der Gegenprüfung", () => {
  * eine Anzeige ohne Aktion — sie weiß, wo die Arbeit liegt, und kann nichts damit
  * anfangen.
  */
+describe("conflictSource", () => {
+  /*
+    Die Herkunft steht im Anhaengsel, und die Rettungskarte erzaehlt danach ihre
+    Geschichte. Steht dort das Falsche, widerspricht ein Satz der Sache daneben.
+  */
+  it("liest das Wort aus dem Anhaengsel", () => {
+    expect(conflictSource("Hike (Konflikt Datei, 2026-12-02)")).toBe("Datei");
+    expect(conflictSource("Hike (Konflikt Martin, 2026-11-20)")).toBe("Martin");
+    expect(conflictSource("Hike (Konflikt iPhone, 2026-07-27)")).toBe("iPhone");
+  });
+
+  it("ohne Anhaengsel gibt es keine Herkunft", () => {
+    expect(conflictSource("Hike")).toBeUndefined();
+    expect(conflictSource("Hike (alt)")).toBeUndefined();
+  });
+
+  it("Erzeugen und Lesen gehen zusammen", () => {
+    // Die wichtigste der drei: zwei Haelften derselben Datei duerfen nie auseinanderlaufen.
+    expect(conflictSource(conflictCopyName("Hike", "Datei", "2026-12-02"))).toBe("Datei");
+    expect(conflictSource(conflictCopyName("Hike", "iPad (alt)", "2026-12-02"))).toBe("iPad alt");
+  });
+});
+
+describe("conflictOriginKind", () => {
+  /*
+    Drei Herkuenfte, drei Saetze. Die Rettungskarte erzaehlt danach, WARUM das
+    Gepaeck nicht da ist — erzaehlt sie das Falsche, sucht er den Fehler bei sich.
+  */
+  const kopie = (id: string, name: string) => ({ id, name });
+
+  it("Auftrag: die harte Spur in der Kennung gewinnt", () => {
+    expect(conflictOriginKind(kopie("hike--sl-auftrag-7", "Hike (Konflikt Martin, 2026-11-20)")))
+      .toEqual({ kind: "auftrag", geraet: undefined });
+  });
+
+  it("Datei: das Wort aus dem Anhaengsel", () => {
+    expect(conflictOriginKind(kopie("frisch-1", conflictCopyName("Hike", CONFLICT_FROM_FILE, "2026-12-02"))))
+      .toEqual({ kind: "datei", geraet: undefined });
+  });
+
+  it("Abgleich: dann ist das Wort der Geraetename", () => {
+    expect(conflictOriginKind(kopie("frisch-2", "Hike (Konflikt iPhone, 2026-07-27)")))
+      .toEqual({ kind: "abgleich", geraet: "iPhone" });
+  });
+
+  it("ein Auftrag bleibt ein Auftrag, auch wenn er zufaellig Datei hiesse", () => {
+    // Die Kennung ist die harte Spur; ein Geraetename ist frei waehlbar.
+    expect(conflictOriginKind(kopie("hike--sl-x", "Hike (Konflikt Datei, 2026-12-02)")).kind)
+      .toBe("auftrag");
+  });
+});
+
 describe("conflictOrigin", () => {
   const hike = { id: "hike", name: "Hike Greatbush" };
   const ausAuftrag = {

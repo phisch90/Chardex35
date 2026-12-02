@@ -3723,10 +3723,39 @@ nicht still verschwindet.
 
 ### Die zweite Hälfte: eine Rettung ohne Rückweg ist keine
 
-Seine Arbeit war nie verloren — sie lag als **Rettungskopie** daneben, genau wie
-vorgesehen. Nur gab es **keinen Weg zurück**: die App wusste, wo sein Gepäck liegt,
-und konnte nichts damit anfangen. Das ist dieselbe Fehlerfamilie wie eine Anzeige
-ohne Aktion, nur mit seinen Daten statt mit einer Zahl.
+**ACHTUNG — hier stand zuerst etwas Falsches, und die Richtigstellung ist der
+wichtigere Teil dieses Abschnitts.**
+
+Geschrieben stand: „Seine Arbeit war nie verloren — sie lag als Rettungskopie
+daneben." Auf seinem Bogen stimmte das NICHT. Auf die Frage nach der Kopie kam
+erst „Ja da ist ein Konflikt Bogen", dann die Korrektur: **„Nein, kein Konflikt
+bogen."**
+
+Und das ist kein Zufall, sondern die Regel: **die Rettungskopie entsteht nur, wenn
+der SPIELER selbst am Aufbau gebaut hatte.** `applyOrder` vergleicht den
+Fingerabdruck des Aufbaus mit dem, auf dem der Auftrag fußt; sind sie gleich — der
+Spieler hat seit dem letzten Auftrag nur GESPIELT —, wird der Auftrag sauber
+angewendet, und es gibt **gar keine Kopie**. Genau dieser Fall ist der häufige:
+zwischen zwei Spielabenden trägt er Schaden ein und verbraucht Zauberplätze, aber
+er baut nicht um.
+
+**Damit hatte das Überschreiben seines Gepäcks kein Netz, und es ist spurlos
+passiert.** Die Rettungskopie sah wie eine Sicherung aus und war keine: sie greift
+ausgerechnet dort nicht, wo der Spieler am wenigsten damit rechnet.
+
+Das ist die Lehre, und sie ist größer als dieser eine Fall: **eine Sicherung, die
+nur unter einer Bedingung greift, ist keine Sicherung, sondern ein Zufall** — und
+sie ist gefährlicher als gar keine, weil man sich auf sie verlässt. Dieselbe
+Familie wie die Sicherungs-Zusage in den Einstellungen, die den Stand vom LETZTEN
+Abgleich nennen muss und nicht den von jetzt.
+
+Der eigentliche Schutz ist deshalb nicht die Kopie, sondern die Zuordnung oben: die
+Ausrüstung gehört jetzt ihm, und ein Auftrag fasst sie nicht mehr an.
+
+Die Karte unten bleibt trotzdem — für die Fälle, in denen es eine Kopie GIBT. Nur
+ist sie ausdrücklich **kein** Rückweg für den Fall ohne Kopie, und sie darf nicht
+als einer beschrieben werden. Was bei seinem Bogen wirklich noch helfen kann, steht
+unter „Noch offen".
 
 Gebaut als Karte **oben** in der Liste (nicht unten bei den Entwürfen: wer seine
 Sachen vermisst, soll sie finden, ohne an allem vorbeizuscrollen) mit einem Knopf
@@ -3792,7 +3821,97 @@ nachgeprüft ist sie eine Zusage.
   die ganze Karte. `^Rettungsprobe$` traf nichts, ein blosses `/Rettungsprobe/`
   hätte auch die Kopie getroffen. Geöffnet wird über die KENNUNG.
 
+### Und die zweite Hälfte des Rückwegs: eine Datei darf nicht weggeworfen werden
+
+Die Rettungskarte oben greift nur, wo es eine Kopie GIBT. Bei ihm gab es keine —
+sein alter Stand lag nur noch auf dem anderen Gerät, also in einer DATEI. Und
+genau die hätte der Import stillschweigend verworfen: **eine ältere `rev` hieß
+„übersprungen", eine Zahl im Bericht, fertig.**
+
+Das ist die Fehlerfamilie dieses Projekts in ihrer teuersten Form — die App hat
+seine Daten in der Hand und wirft sie weg, mit einer Zahl, die niemand liest. Der
+Grundsatz daraus ist größer als dieser Fall: **ein Import darf nie weniger Bestand
+hinterlassen, als er vorgefunden hat.**
+
+Die Regel steht jetzt pur und an EINER Stelle (`lib/importDecision.ts`), weil sie
+genau einmal falsch war und es niemandem auffiel. Vier Antworten:
+
+| | | |
+|---|---|---|
+| **neu** | Kennung unbekannt | auch wenn derselbe Inhalt schon unter anderer Kennung liegt — wer aus der Sicherung zurückholt, will ihn zurück |
+| **aktualisiert** | Datei ist neuer | die höhere `rev` gewinnt, wie im Geräte-Abgleich |
+| **übersprungen** | nicht neuer, gleicher INHALT | da ist nichts zu retten, eine Kopie wäre nur eine Zeile mehr |
+| **behalten** | nicht neuer, aber ANDERS | eigener Bogen mit Konflikt-Anhängsel — die Rettungskarte holt die Ausrüstung herüber |
+
+Vier Entscheidungen sind eine Notiz wert:
+
+- **Der Bestand wird nach KENNUNG geführt, nicht als Liste.** Ein überschriebener
+  Bogen muss seinen alten Fingerabdruck verlieren; bliebe er stehen, könnte ein
+  späterer Bogen derselben Datei auf ihn treffen und als „übersprungen" wegfallen
+  — und das ist die Richtung, die Bestand kostet. Nebenbei liest der Import den
+  Bestand jetzt EINMAL statt je Charakter neu.
+- **Gelöschte zählen nicht mit.** `contentFingerprint` lässt `deletedAt` aus, ein
+  gelöschter Bogen sieht also aus wie ein vorhandener — wer ihn mitzählt, meldet
+  „übersprungen" und lässt die Sachen weg sein.
+- **Die Gegenprobe gehört dazu**: derselbe Import zweimal darf keine zweite Kopie
+  anlegen, sonst wüchse die Liste bei jedem Versuch. Das trägt der Fingerabdruck
+  (ohne Kennung, `rev` und Anhängsel), und die Strecke prüft es hart.
+- **Eine ÄLTERE Datei fasst den vorhandenen Bogen nicht an.** Das ist die Hälfte,
+  die niemand sieht, bis sie fehlt — sonst wäre aus der Rettung ein zweiter
+  Datenverlust geworden, nur in die andere Richtung.
+
+**Und ein Fund vom BILD, kein Test:** die Rettungskarte sagte fest „Die Kopie ist
+entstanden, als ein Auftrag deinen Aufbau ersetzt hat" — ein Satz ohne Fallunterscheidung,
+und damit gelogen, sobald die Kopie woanders herkommt. Es sind nämlich **drei**
+Herkünfte, und beim Nachsehen stellte sich heraus, dass der Satz schon vor dieser
+Runde für eine davon falsch war: eine Kopie vom GERÄTE-Abgleich hat mit einem
+Auftrag nichts zu tun.
+
+Entschieden wird das jetzt EINMAL im Kern (`conflictOriginKind` in `sync/merge.ts`),
+und die Anzeige hält nur noch die drei Sätze:
+
+| Herkunft | woran erkannt | was dasteht |
+|---|---|---|
+| Auftrag | **harte Spur**: `--sl-` in der Kennung | „ist entstanden, als ein Auftrag deinen Aufbau ersetzt hat" |
+| Datei | das Wort im Anhängsel ist `CONFLICT_FROM_FILE` | „kommt aus einer Datei, die du eingelesen hast" |
+| Abgleich | sonst — dann IST das Wort der Gerätename | „kommt vom Abgleich mit iPhone" |
+
+Drei Dinge daran sind eine Notiz wert. **Erstens** ist das Anhängsel kein Raten am
+Namen wie „heißt es Backpack?", sondern das Zurücklesen des eigenen Aufschriebs:
+`conflictCopyName` schreibt es, `conflictSource` liest es, und beide stehen in
+derselben Datei nebeneinander. **Zweitens** teilen Schreiber und Leser deshalb das
+WORT (`CONFLICT_FROM_FILE`) — zwei getippte „Datei" wären zwei Wahrheiten.
+**Drittens** gewinnt die Kennung vor dem Namen: ein Gerätename ist frei wählbar,
+und wer sein iPad „Datei" nennt, soll die Auftrags-Geschichte trotzdem bekommen.
+Der Test prüft genau diesen bösen Fall. Die Gegenprobe steht in `rettung.mjs`:
+dort MUSS weiter der Auftrag dastehen.
+
+Die Strecke ist `e2e/strecken/datei.mjs` (57 Prüfungen in drei Größen), und sie
+fährt wirklich seinen Fall: `datei-ziel` ist der Bogen NACH dem Auftrag (zwei
+Waffenzeilen, rev 3), `datei-alt` die Datei vom anderen Gerät (dieselbe Kennung,
+rev 1, alle sieben Zeilen).
+
+### Achtzehnte Falle: Links zählen ist nicht Bögen zählen
+
+Meine Sonde zählte die Karten der Liste über `a[href*="/charaktere/"]` und bekam
+**drei, wo zwei Bögen stehen** — die Rettungskarte trägt selbst einen Link auf die
+Kopie („Ansehen"). Gezählt werden deshalb die KENNUNGEN (ein `Set` über die
+Adressen, die auf eine Kennung enden), nicht die Links. Dieselbe Familie wie jedes
+geratene `.last()`: wer das Ziel über ein Merkmal sucht, das noch etwas anderes
+trägt, meldet einen Fehler, den die App nicht hat.
+
+Dazu eine Hilfsfunktion, die ehrlicher geworden ist: `importiere` wartete nicht auf
+das Eingabefeld und traf beim dritten Browser einer Strecke gelegentlich daneben.
+Sie wartet jetzt — und wirft weiter, wenn nichts kommt. **Warten ist kein stilles
+Scheitern; ein `catch`, das den Fehler verschluckt, wäre eines.**
+
 ## Noch offen
+- **Zwei Bögen gleichen Namens sehen in der Liste gleich aus.** Seit eine ältere
+  Datei als Kopie landet, stehen „Rettungsprobe" und „Rettungsprobe (Konflikt
+  Datei, …)" untereinander — und bei 390px schneidet die Karte beide auf
+  „Rettungs…" ab. Welche die Kopie ist, sagt nur die Rettungskarte darüber. Das
+  trifft jede Konfliktkopie und ist älter als diese Runde; wer die Karten der
+  Startseite anfasst, gibt der Kopie eine Marke.
 - **Die Dichte-Regel gilt für den BOGEN, nicht für die Übersichtsseite.**
   `ui/dense.ts` ist die eine Stelle für den Bogen — `pages/CharacterOverview.tsx` trägt
   aber weiter `grid-cols-3 sm:grid-cols-6` und `sm:grid-cols-4`, also eine Frage ans

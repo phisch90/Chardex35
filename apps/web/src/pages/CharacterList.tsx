@@ -7,6 +7,7 @@ import {
   openWork,
   readOrderMarker,
   conflictOrigin,
+  conflictOriginKind,
   isConflictCopy,
   redundantConflictCopies,
   stripConflictSuffix,
@@ -394,7 +395,14 @@ function ImportBar() {
       {result && (
         <p className="text-center text-xs text-emerald-400">
           {result.charactersAdded + result.charactersUpdated} Charakter(e) übernommen
-          {result.charactersSkipped > 0 && `, ${result.charactersSkipped} übersprungen (nicht neuer)`}
+          {/*
+            Eine ÄLTERE Fassung wird nicht mehr weggeworfen, sondern als eigener
+            Bogen behalten — und das muss dastehen. Eine stille Zeile mehr in der
+            Liste ist genauso schlecht wie eine stille Zeile weniger.
+          */}
+          {result.charactersKept > 0 &&
+            `, ${result.charactersKept} ältere als Kopie behalten — siehe oben`}
+          {result.charactersSkipped > 0 && `, ${result.charactersSkipped} übersprungen (schon da)`}
           .
         </p>
       )}
@@ -821,6 +829,18 @@ function RescueInventoryCards({
   Das ist dieselbe Fehlerfamilie, gegen die diese ganze Runde gebaut ist: eine
   Rettung ohne Rueckweg. Gefunden hat es die Teststrecke, nicht das Nachdenken.
 */
+/**
+ * Der Satz zur Herkunft. Die ENTSCHEIDUNG steht im Kern (`conflictOriginKind`),
+ * hier steht nur, wie sie klingt — sonst stuende sie bei der naechsten Ansicht
+ * ein zweites Mal da, und zwei Fassungen derselben Regel laufen auseinander.
+ */
+function woherText(kopie: Character): string {
+  const { kind, geraet } = conflictOriginKind(kopie);
+  if (kind === "auftrag") return S.rescue.fromOrder;
+  if (kind === "datei") return S.rescue.fromFile;
+  return S.rescue.fromSync(geraet);
+}
+
 function RescueInventoryCard({
   kopie,
   ziel,
@@ -873,7 +893,13 @@ function RescueInventoryCard({
               und überschrieben wird hier wirklich.
             */}
             <p className="mt-0.5 text-xs leading-snug text-emerald-200/80">
-              {S.rescue.why(kopie.name, kopie.inventory.length, ziel.name, ziel.inventory.length)}
+              {S.rescue.why(
+                kopie.name,
+                kopie.inventory.length,
+                ziel.name,
+                ziel.inventory.length,
+                woherText(kopie),
+              )}
             </p>
           </div>
           <Link

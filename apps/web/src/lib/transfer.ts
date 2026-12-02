@@ -2,6 +2,9 @@ import {
   CURRENT_EXPORT_FORMAT_VERSION,
   canonicalJson,
   collectHomebrewClosure,
+  CONFLICT_FROM_FILE,
+  conflictCopyName,
+  contentFingerprint,
   exportEnvelopeSchema,
   type Character,
   type Entity,
@@ -9,6 +12,7 @@ import {
   type HouseRules,
 } from "@codex35/core";
 import { db } from "../db/db.js";
+import { decideImport } from "./importDecision.js";
 import {
   SettingsRepo,
   hydrateCharacterRow,
@@ -119,6 +123,11 @@ export interface ImportResult {
   charactersAdded: number;
   charactersUpdated: number;
   charactersSkipped: number;
+  /**
+   * Ältere Fassungen, die NICHT weggeworfen, sondern als eigener Bogen behalten
+   * wurden — siehe die lange Notiz an `importEnvelope`.
+   */
+  charactersKept: number;
   entitiesAdded: number;
   entitiesUpdated: number;
   entitiesSkipped: number;
@@ -126,7 +135,26 @@ export interface ImportResult {
 
 /**
  * Import: Zod-validiert (Trust Boundary), Migrationen laufen eager.
- * Konfliktregel v1: höhere rev gewinnt, gleiche/ältere wird übersprungen.
+ *
+ * Konfliktregel: die höhere `rev` gewinnt. Eine ÄLTERE Fassung wird aber nicht
+ * mehr weggeworfen, sondern als eigener Bogen behalten — und das ist aus Schaden
+ * gelernt.
+ *
+ * Sein Fall: nach einem Auftrag des Spielleiters war sein Gepäck weg
+ * („Idee warum ich keine Dinge mehr im Inventar habe? Also außer waffen"), und
+ * eine Rettungskopie gab es nicht — die entsteht nur, wenn der Spieler selbst am
+ * Aufbau gebaut hatte. Der alte Stand lag damit nur noch auf dem anderen Gerät,
+ * also in einer DATEI. Und genau die hätte dieser Import stillschweigend
+ * verworfen: ältere `rev`, also „übersprungen", eine Zahl im Bericht, fertig.
+ *
+ * Das ist die Fehlerfamilie dieses Projekts in ihrer teuersten Form — die App hat
+ * seine Daten in der Hand und wirft sie weg, mit einer Zahl, die niemand liest.
+ * Ein Import darf nie weniger Bestand hinterlassen, als er vorgefunden hat.
+ *
+ * Deshalb jetzt: gleicher INHALT (Fingerabdruck, ohne Kennung/rev/Anhängsel) →
+ * wirklich übersprungen, denn da ist nichts zu retten. Anderer Inhalt mit älterer
+ * `rev` → als eigener Bogen mit Konflikt-Anhängsel, wo er sichtbar ist und die
+ * Rettungskarte in der Liste seine Ausrüstung herüberholen kann.
  *
  * `envelope.houseRules` wird BEWUSST nicht übernommen: Hausregeln gehören dem
  * Tisch, der importiert, nicht dem, der exportiert hat. Sie stehen nur in der
@@ -139,23 +167,78 @@ export async function importEnvelope(raw: unknown): Promise<ImportResult> {
     charactersAdded: 0,
     charactersUpdated: 0,
     charactersSkipped: 0,
+    charactersKept: 0,
     entitiesAdded: 0,
     entitiesUpdated: 0,
     entitiesSkipped: 0,
   };
 
+  /*
+    Der Bestand, EINMAL gelesen: die Fingerabdruecke aller Boegen, die wirklich da
+    sind. Verglichen wird ohne Kennung, `rev` und Konflikt-Anhaengsel — sonst legte
+    derselbe Import beim zweiten Mal eine weitere Kopie an, und aus einem Bogen
+    wuerden sieben. Diese Bremse gibt es im Geraete-Abgleich aus genau diesem Grund
+    schon.
+
+    GELOESCHTE zaehlen nicht mit. `contentFingerprint` laesst `deletedAt` aus, ein
+    geloeschter Bogen sieht also aus wie ein vorhandener — wer ihn mitzaehlt,
+    meldet "uebersprungen" und laesst die Sachen weg sein.
+  */
+  const bestand = new Map<string, string>();
+
   await db.transaction("rw", db.characters, db.entities, async () => {
+    for (const row of await db.characters.toArray()) {
+      if (row.deletedAt === undefined) {
+        bestand.set(row.id, contentFingerprint(hydrateCharacterRow(row)));
+      }
+    }
     for (const rawCharacter of envelope.characters) {
       const incoming = migrateAndParseCharacter(rawCharacter);
+      const fingerprint = contentFingerprint(incoming);
       const existing = await db.characters.get(incoming.id);
-      if (!existing) {
-        await db.characters.put(incoming);
-        result.charactersAdded++;
-      } else if (incoming.rev > existing.rev) {
-        await db.characters.put(incoming);
-        result.charactersUpdated++;
-      } else {
-        result.charactersSkipped++;
+      /*
+        Nach der KENNUNG gefuehrt und nicht als blosse Liste: ein ueberschriebener
+        Bogen muss seinen alten Abdruck VERLIEREN. Bliebe der stehen, koennte ein
+        spaeterer Bogen derselben Datei auf ihn treffen und als "uebersprungen"
+        wegfallen — und das ist die Richtung, die Bestand kostet.
+      */
+      switch (decideImport({ rev: incoming.rev, fingerprint }, existing, [...bestand.values()])) {
+        case "neu":
+          await db.characters.put(incoming);
+          bestand.set(incoming.id, fingerprint);
+          result.charactersAdded++;
+          break;
+        case "aktualisiert":
+          await db.characters.put(incoming);
+          bestand.set(incoming.id, fingerprint);
+          result.charactersUpdated++;
+          break;
+        case "uebersprungen":
+          result.charactersSkipped++;
+          break;
+        case "behalten":
+          /*
+            Aelter, aber ANDERS: behalten. Mit frischer Kennung, damit der vorhandene
+            Bogen unberuehrt bleibt, und mit dem Konflikt-Anhaengsel, das die
+            Rettungskarte in der Liste wiedererkennt.
+          */
+          {
+            const kopie = crypto.randomUUID();
+            await db.characters.put({
+              ...incoming,
+              id: kopie,
+              name: conflictCopyName(
+                incoming.name,
+                CONFLICT_FROM_FILE,
+                new Date().toISOString().slice(0, 10),
+              ),
+              rev: 1,
+              updatedAt: new Date().toISOString(),
+            });
+            bestand.set(kopie, fingerprint);
+          }
+          result.charactersKept++;
+          break;
       }
     }
     for (const rawEntity of envelope.homebrewEntities) {

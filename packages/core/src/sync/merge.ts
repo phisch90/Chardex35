@@ -89,6 +89,59 @@ export function conflictCopyName(name: string, from: string, day: string): strin
   return `${stripConflictSuffix(name)} (Konflikt ${plain(from)}, ${plain(day)})`;
 }
 
+/**
+ * Das Wort, mit dem eine Kopie aus einer eingelesenen DATEI beschriftet wird.
+ *
+ * Es steht hier und nicht im Import, weil zwei Stellen es brauchen: wer die Kopie
+ * anlegt (`importEnvelope`) und wer hinterher erzaehlt, woher sie kommt (die
+ * Rettungskarte). Zwei getippte Woerter waeren zwei Wahrheiten, und die eine
+ * wuerde beim naechsten Umbau vergessen.
+ */
+export const CONFLICT_FROM_FILE = "Datei";
+
+/**
+ * WOHER kam diese Kopie? „Hike (Konflikt Datei, 2026-12-02)" → „Datei".
+ *
+ * Das Anhängsel IST der Aufschrieb der Herkunft — `conflictCopyName` schreibt ihn,
+ * also liest ihn genau diese Funktion wieder. Das ist kein Raten am Namen wie
+ * „heißt es Backpack?": gelesen wird, was die App selbst hineingeschrieben hat,
+ * und beide Hälften stehen in derselben Datei nebeneinander.
+ *
+ * Gebraucht wird sie, weil die drei Herkünfte sonst nicht zu unterscheiden sind:
+ * eine Kopie aus einem AUFTRAG trägt `--sl-` in der Kennung, eine aus dem
+ * Geräte-Abgleich und eine aus einer DATEI bekommen beide eine frische. Nur das
+ * Wort im Anhängsel sagt, welche von beiden es ist — und die Rettungskarte
+ * erzählt sonst die falsche Geschichte.
+ */
+export function conflictSource(name: string): string | undefined {
+  const treffer = /\(Konflikt ([^,)]*)[,)]/u.exec(name.trim());
+  const wort = treffer?.[1]?.trim();
+  return wort === undefined || wort === "" ? undefined : wort;
+}
+
+/**
+ * Die drei Herkuenfte einer Kopie, als EINE Entscheidung.
+ *
+ * - `auftrag` — aus einem Auftrag des Spielleiters. HARTE Spur: `--sl-` in der Kennung.
+ * - `datei` — aus einer eingelesenen Datei. Das Anhaengsel sagt es.
+ * - `abgleich` — vom Geraete-Abgleich. Dann ist das Wort im Anhaengsel der
+ *   GERAETENAME, und `geraet` traegt ihn.
+ *
+ * Gebraucht, weil die Rettungskarte erzaehlt, warum das Gepaeck nicht da ist —
+ * und ein Satz, der der Sache daneben widerspricht, ist schlimmer als keiner.
+ * Stuende die Unterscheidung in der Anzeige, stuende sie bei der naechsten
+ * Ansicht ein zweites Mal da.
+ */
+export function conflictOriginKind(copy: { id: string; name: string }): {
+  kind: "auftrag" | "datei" | "abgleich";
+  geraet: string | undefined;
+} {
+  const wort = conflictSource(copy.name);
+  if (copy.id.includes("--sl-")) return { kind: "auftrag", geraet: undefined };
+  if (wort === CONFLICT_FROM_FILE) return { kind: "datei", geraet: undefined };
+  return { kind: "abgleich", geraet: wort };
+}
+
 /** Ist dieser Bogen eine Konfliktkopie? Erkannt am Anhaengsel, nicht an der Kennung. */
 export function isConflictCopy(name: string): boolean {
   return stripConflictSuffix(name) !== name.trim();

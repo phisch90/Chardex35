@@ -415,7 +415,16 @@ export function SettingsPage() {
           <p className="mt-2 text-xs text-emerald-400">
             Import: {importResult.charactersAdded + importResult.charactersUpdated} Charaktere,{" "}
             {importResult.entitiesAdded + importResult.entitiesUpdated} Homebrew-Einträge übernommen
-            ({importResult.charactersSkipped + importResult.entitiesSkipped} übersprungen).
+            ({importResult.charactersSkipped + importResult.entitiesSkipped} übersprungen
+            {/*
+              Und WO er sie findet. Auf der Startseite steht „siehe oben", weil
+              die Rettungskarte dort über dem Bericht hängt — hier gibt es sie
+              nicht, und ein Satz ohne Weg ist die Familie „etwas weiß es, und
+              etwas anderes kann es nicht".
+            */}
+            {importResult.charactersKept > 0 &&
+              `, ${importResult.charactersKept} ältere als Kopie behalten — die Startseite bietet an, die Ausrüstung zu holen`}
+            ).
           </p>
         )}
         {importError && <p className="mt-2 text-xs text-red-400">Import fehlgeschlagen: {importError}</p>}
