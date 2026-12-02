@@ -36,7 +36,7 @@
      nimmt `intoView`, das beides beruecksichtigt.
 */
 import { chromium } from "playwright";
-import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,10 +61,24 @@ export function chromeExecutable() {
   const fromEnv = process.env.CHROMIUM_PATH;
   if (fromEnv !== undefined && existsSync(fromEnv)) return fromEnv;
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH ?? "/opt/pw-browsers";
-  if (existsSync(root)) {
-    for (const name of readdirSync(root)) {
-      if (!name.startsWith("chromium-")) continue;
-      const exe = join(root, name, "chrome-linux", "chrome");
+  if (!existsSync(root)) return undefined;
+  /*
+    Erst der Verweis, den die Umgebung selbst hinstellt: `<wurzel>/chromium` zeigt
+    direkt auf die Datei. Nur wenn es ihn nicht gibt, wird gesucht.
+  */
+  const verweis = join(root, "chromium");
+  if (existsSync(verweis) && statSync(verweis).isFile()) return verweis;
+  /*
+    Und beim Suchen BEIDE Ordnernamen. Playwright hat von `chrome-linux` auf
+    `chrome-linux64` umgestellt, und daran ist genau das passiert, wogegen diese
+    Funktion gebaut wurde: auf einer neu aufgesetzten Maschine startete keine
+    einzige Strecke mehr, und der Fehler sah aus wie ein fehlender Browser.
+    Ein Pfad, der nur eine Schreibweise kennt, ist ein fest verdrahteter Pfad.
+  */
+  for (const name of readdirSync(root)) {
+    if (!name.startsWith("chromium-")) continue;
+    for (const ordner of ["chrome-linux", "chrome-linux64"]) {
+      const exe = join(root, name, ordner, "chrome");
       if (existsSync(exe)) return exe;
     }
   }

@@ -682,6 +682,23 @@ export const S = {
     currentHint: "Das ist der veröffentlichte Stand.",
     unknownHint: "Nicht geprüft (offline?) — das ist der geladene Stand.",
     title: "Version",
+    /*
+      Die drei Zustände stehen jetzt als WORT da und nicht mehr nur als `title`.
+
+      Sein Satz war `Die App aktualisiert sich nicht`, und das war die leiseste
+      Form der Fehlerfamilie dieses Projekts: ohne Netz liefert die Prüfung `null`,
+      die Marke zeigt dann dieselbe Nummer wie im Zustand `aktuell`, nur ohne
+      Häkchen — und die Erklärung hing an einem Tooltip. Auf einem iPhone gibt es
+      keinen Mauszeiger, also gab es die Erklärung dort nicht. `aktuell` und
+      `konnte nicht nachsehen` sahen für ihn gleich aus: nämlich nach nichts.
+    */
+    current: "aktuell",
+    notChecked: "nicht nachgesehen",
+    check: "Nach Update suchen",
+    checking: "Suche…",
+    /* Was der Knopf GEFUNDEN hat. Ein Knopf, der wortlos zurückkommt, ist derselbe Fehler. */
+    resultCurrent: "Du hast den neuesten Stand.",
+    resultOffline: "Konnte nicht nachsehen — keine Verbindung zum Server.",
   },
 
   /*

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { updateBarVisible, updateState } from "./updateStore.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { updateBarVisible, updateState, useUpdateStore } from "./updateStore.js";
 import { RUNNING } from "./version.js";
 
 /**
@@ -67,5 +67,62 @@ describe("Update-Leiste", () => {
     expect(updateBarVisible({ swWaiting: true, deployed: null, dismissedFor: "bereit" })).toBe(
       false,
     );
+  });
+});
+
+/**
+ * Was ein Nachsehen hinterlässt — und was es NICHT anfassen darf.
+ *
+ * Sein Satz „Die App aktualisiert sich nicht" kam aus dem leisesten Zustand: ohne
+ * Antwort vom Server stand dieselbe Nummer da wie bei „aktuell", nur ohne Häkchen,
+ * und die Erklärung hing an einem Tooltip, den ein iPhone nie zeigt. Seitdem merkt
+ * sich der Store, WAS beim letzten Nachsehen herauskam.
+ */
+describe("Nachsehen", () => {
+  const echtesFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = echtesFetch;
+    useUpdateStore.setState({ deployed: null, lastCheck: "nie", checking: false });
+  });
+
+  it("ohne Verbindung: kein-netz, und der bekannte Stand bleibt stehen", async () => {
+    /*
+      Die zweite Hälfte ist die wichtigere. Ein fehlgeschlagener Abruf darf nicht
+      löschen, was die App vorhin WUSSTE — am Spieltisch ist kein Netz der
+      Normalfall, und eine Leiste, die dabei verschwindet, nimmt ihm genau die
+      Auskunft, wegen der diese Runde gebaut wurde.
+    */
+    useUpdateStore.setState({ deployed: anders });
+    globalThis.fetch = (() => Promise.reject(new Error("offline"))) as typeof fetch;
+    await useUpdateStore.getState().lookNow();
+    expect(useUpdateStore.getState().lastCheck).toBe("kein-netz");
+    expect(useUpdateStore.getState().deployed).toEqual(anders);
+  });
+
+  it("mit Verbindung: ok, und der Stand kommt an", async () => {
+    globalThis.fetch = (() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(nochAnders),
+      } as Response)) as typeof fetch;
+    await useUpdateStore.getState().lookNow();
+    expect(useUpdateStore.getState().lastCheck).toBe("ok");
+    expect(useUpdateStore.getState().deployed).toEqual(nochAnders);
+  });
+
+  it("eine Suche zur Zeit — sonst zählt ein Doppeltipp zweimal", async () => {
+    let rufe = 0;
+    globalThis.fetch = (() => {
+      rufe += 1;
+      return new Promise((ok) =>
+        setTimeout(() => ok({ ok: true, json: () => Promise.resolve(gleich) } as Response), 20),
+      );
+    }) as typeof fetch;
+    const beide = Promise.all([
+      useUpdateStore.getState().lookNow(),
+      useUpdateStore.getState().lookNow(),
+    ]);
+    await beide;
+    expect(rufe).toBe(1);
   });
 });

@@ -51,8 +51,15 @@ läuft. Er spielt auf dem Handy und muss wissen, ob er das Neue schon hat.
 
 Die Live-Adresse ist von der Entwicklungsumgebung aus NICHT abrufbar (der Proxy
 blockt `github.io`). Der Stand lässt sich am Lauf „Deploy (GitHub Pages)" ablesen.
-Die GitHub-API ist ebenfalls nicht direkt erreichbar — nur über die MCP-Tools der
-Sitzung, nicht per `curl`.
+Die GitHub-API ist ebenfalls nicht direkt erreichbar — nicht per `curl`.
+
+**Und der Weg dorthin wechselt.** Mal gibt es MCP-Werkzeuge (`mcp__github__*`), mal
+nur `gh api`. Im Dezember 2026 war beides zu: die MCP-Werkzeuge waren abgeschaltet,
+und `gh api` kommt nur an `phisch90/test` — das leitet auf `phisch90/Chardex35` um,
+und der Proxy weist die Umleitung ab. Damit war der Deploy-Lauf von hier aus gar
+nicht lesbar. Wer den Stand melden soll und ihn nicht lesen kann, sagt das, statt
+ihn zu behaupten — `git fetch` auf `main` geht immer und sagt wenigstens, WAS
+gemerged ist.
 
 **Und der wichtige Zusatz, gelernt durch „Es kommt kein Update":** ein grüner
 Deploy-Lauf heißt, dass der Stand auf dem SERVER liegt — nicht, dass er auf seinem
@@ -3544,6 +3551,127 @@ Gemessen: `pnpm test` 1070 grün, `pnpm e2e` **9 von 9 Strecken mit 664 Prüfung
 (`dichter` neu mit 84). `warfocus` fiel im Sammellauf einmal aus, weil die Vorschau
 abgestürzt war — allein nachgelaufen 45 von 45.
 
+## „Die App aktualisiert sich nicht" — und diesmal fehlte nicht der Weg, sondern die Ansage
+
+Sein Satz, zum zweiten Mal in diesem Projekt. Beim ersten Mal hieß er „Es kommt kein
+Update", und es waren zwei echte Fehler auf demselben Weg (eigener Abschnitt weiter
+oben). Diesmal war der Weg in Ordnung — **gemessen, nicht vermutet** —, und der
+Fehler lag daneben.
+
+### Zuerst das Nachmessen, weil nichts davon mehr geprüft wurde
+
+Der Update-Weg stand seit dem Verlust der rund 103 Teststrecken unter „Noch offen":
+beschrieben, aber von nichts gemessen. Also ist er zuerst wieder zu einer Strecke
+geworden (`e2e/strecken/update.mjs`), und zwar als einzige mit **zwei echten
+Ständen**: sie baut zweimal mit verschiedenem `GITHUB_SHA`, stellt Stand A hin,
+lässt die App ankommen, TAUSCHT auf Stand B und geht dann den Weg, den sein iPhone
+wirklich geht — zurück in den Vordergrund, **ohne Neuladen**.
+
+Ein Test gegen einen einzigen Build kann grün sein, während auf dem Gerät nie etwas
+ankommt: der Service Worker beantwortet jede Navigation aus dem Zwischenspeicher,
+und das sieht man erst, wenn danach ein ANDERER Stand auf dem Server liegt. Und sie
+fährt unter demselben Pfad wie GitHub Pages (`/Chardex35/`) samt 404-Rückfall — ein
+Weg, der nur unter `/` funktioniert, ist für ihn keiner.
+
+Drei Szenarien, 28 Prüfungen, alle grün:
+
+1. **Der saubere Fall.** Neuer Worker liegt bereit, die Leiste sagt „Neue Fassung
+   ist da", der Tap landet wirklich auf Stand B.
+2. **Der Worker steckt fest** — SEIN Fall. Auf dem Server liegt B, aber
+   `registration.update()` bekommt weiter dieselben Bytes zu sehen, es wartet also
+   nie einer. Hier führt ein Neuladen garantiert nicht heraus, und genau dafür gibt
+   es die dritte Sprosse der Leiter: Cache leeren, abmelden, neu laden. **Auch
+   dieser Tap landet auf B.** Ohne diese Sprosse käme hier nie ein Update an.
+3. **Die App kann gar nicht nachsehen** (`version.json` unerreichbar) — und daraus
+   wurde die eigentliche Runde.
+
+### Der Fund: ein Zustand, den die App kennt und nur im Tooltip sagt
+
+Ohne Antwort vom Server liefert `fetchDeployedVersion` schlicht `null`, und daraus
+wird der Zustand `unbekannt`. Die Versionsmarke zeigte dann **dieselbe Nummer wie
+im Zustand `aktuell`**, nur ohne Häkchen — und die Erklärung hing an einem `title`.
+
+**Auf einem iPhone gibt es keinen Mauszeiger, also gab es die Erklärung dort
+nicht.** „Ich bin auf dem neuesten Stand" und „ich konnte nie nachsehen" sahen für
+ihn gleich aus: nämlich nach nichts. Und es gab keinen Knopf, der nachsieht — nur
+im Zustand `veraltet` war die Marke überhaupt ein Knopf.
+
+Das ist die dritte Fehlerfamilie dieses Projekts, nur andersherum als sonst: hier
+fehlte nicht der WEG zu einem gemeldeten Zustand, sondern die ANSAGE zu einem
+Zustand, der längst bekannt war. Wer nichts sieht, hält die App für kaputt — und
+hat damit recht, denn eine Auskunft, die nur der Mauszeiger erreicht, ist auf
+seinem Gerät keine.
+
+Gebaut: die drei Zustände stehen als WORT da („aktuell" / „nicht nachgesehen"), ein
+Knopf „Nach Update suchen" steht immer darunter, und **er sagt hinterher, was
+herauskam** („Du hast den neuesten Stand." / „Konnte nicht nachsehen — keine
+Verbindung zum Server."). Ein Knopf, der wortlos zurückkommt, wäre derselbe Fehler
+eine Etage höher.
+
+Drei Entscheidungen sind eine Notiz wert:
+
+- **EINE Stelle sieht nach.** `lookNow` im Store, und beide Auslöser benutzen sie:
+  der Zeitgeber in `useVersionWatch` und der Knopf. Vorher hatte der Watch seinen
+  eigenen `fetch`; eine zweite Fassung wäre die zweite Wahrheit, die beim nächsten
+  Umbau vergessen wird.
+- **Gefragt werden BEIDE Meldewege** — die Versionsdatei UND der Service Worker
+  (`env.check()`). Nur die Datei zu lesen hieße, den Stand zu kennen und den Weg
+  dorthin nicht angestoßen zu haben: genau die Trennung, an der dieses Kapitel
+  schon einmal gescheitert ist.
+- **Der Satz steht nur nach einem TAP da.** Von allein läuft die Prüfung
+  halbstündlich; ein Satz, der immer dasteht, wird nicht gelesen. In der engen
+  Kopfzeile (`compact`) steht gar kein Knopf — eine Zeile, die schon voll ist,
+  verträgt keinen weiteren.
+
+### Was dabei herauskam, und es ist die unangenehmste Zahl
+
+**Auf `main` liegt seit dem 03.10.2026 derselbe Commit** (`64e093a`). In zwei
+Monaten ist nichts dazugekommen, also liegt auf dem Server auch nichts Neueres.
+Von hier aus ist die Live-Adresse nicht abrufbar (der Proxy blockt `github.io`),
+also war die Nummer in seinen Einstellungen die einzige Auskunft — und auf die
+Frage danach kam: **„Ja die Version passt."**
+
+**Damit ist es beantwortet, und die Antwort ist unbequem: es gab keinen Fehler zu
+finden.** Sein Gerät hatte den veröffentlichten Stand, die App hatte recht, und
+trotzdem war sein Satz berechtigt. Denn „richtig und still" ist von „kaputt" nicht
+zu unterscheiden, wenn die einzige Bestätigung ein Häkchen vor einer Nummer ist und
+die Erklärung daneben nur der Mauszeiger erreicht.
+
+Zwei Lehren, und die zweite ist die größere:
+
+- **Eine Zustandsanzeige braucht ihren leisesten Zustand am lautesten.** „Alles in
+  Ordnung" muss genauso deutlich dastehen wie „etwas ist offen" — sonst meldet die
+  App ihren Normalfall durch Abwesenheit, und Abwesenheit liest sich als Defekt.
+  Dieselbe Familie wie das fehlgeschlagene Speichern, das in der Konsole stand.
+- **Zwei Monate ohne Runde sehen von seiner Seite aus wie eine kaputte App.** Er
+  kann nicht sehen, ob nichts kommt, weil nichts gebaut wurde, oder weil nichts
+  ankommt. Die App kann das auch nicht — aber sie kann sagen, was sie weiß, und
+  genau das tut sie seit dieser Runde.
+
+### Sechzehnte Falle: die Hülle fand den Browser nicht mehr
+
+`chromeExecutable()` in `e2e/lib/probe.mjs` sucht unter `/opt/pw-browsers` nach
+`chromium-*/chrome-linux/chrome`. Playwright hat den Ordner inzwischen auf
+`chrome-linux64` umgestellt — **damit startete auf dieser Maschine keine einzige
+Strecke mehr**, und der Fehler sah aus wie ein fehlender Browser.
+
+Das ist bitter, weil diese Funktion GENAU dagegen gebaut wurde: in ihrem eigenen
+Kommentar steht, ein fest verdrahteter Pfad sei der Grund gewesen, warum die alten
+Strecken auf einer anderen Maschine gar nicht erst starteten. Sie hatte den Pfad
+nur eine Ebene höher noch fest verdrahtet. Jetzt nimmt sie zuerst den Verweis, den
+die Umgebung selbst hinstellt (`/opt/pw-browsers/chromium` zeigt direkt auf die
+Datei), und sucht sonst in BEIDEN Schreibweisen. Lehre: **ein Pfad, der nur eine
+Schreibweise kennt, ist ein fest verdrahteter Pfad.**
+
+### Und die Falle, die ich mir fast selbst gestellt hätte
+
+Diese Strecke baut `dist` zweimal um — mit fremdem Commit UND mit dem Pages-Pfad.
+Gegen genau dieses `dist` läuft aber die gemeinsame Vorschau auf 5199, und nach
+Namen läuft `warfocus` HINTER `update`. Es hätte also einen Fehler gemeldet, der
+nicht in der App liegt — dieselbe Sorte wie jede tote Sonde, die auf die falsche
+Stelle zeigt. **Wer den gemeinsamen Stand anfasst, stellt ihn zurück:** eine Kopie
+vorher, ein Zurücklegen im `finally`, auch wenn die Strecke abbricht.
+
 ## Noch offen
 - **Die Dichte-Regel gilt für den BOGEN, nicht für die Übersichtsseite.**
   `ui/dense.ts` ist die eine Stelle für den Bogen — `pages/CharacterOverview.tsx` trägt
@@ -3571,7 +3699,7 @@ abgestürzt war — allein nachgelaufen 45 von 45.
   damit die Bereiche, die in dieser Datei beschrieben, aber nicht mehr abgedeckt sind:
   die vier Papiere und die elf Klassenfarben, das Ziehen im Gepäck, die Behälter, das
   Anlegen über die Marke, der Talentfilter, die Kacheln von Volk und Klasse, das Wischen
-  zwischen Reitern, der Fight-Club-Import, der Update-Weg mit zwei echten Ständen, die
+  zwischen Reitern, der Fight-Club-Import, die
   Warnungen bei offenen Punkten, die halben Ränge, die Talent-Modifikatoren, die eigenen
   Gegenstände, die deutsche Ausrüstung, das Porträt, die Startseite. Die Zahlen darin
   (Kontraste, Farbabstände, Pixelmaße) stehen in dieser Datei — sie sind der Aufschrieb,

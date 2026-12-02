@@ -32,6 +32,18 @@ interface UpdateStore {
   deployed: AppVersion | null;
   /** Läuft gerade eine Übernahme? Verhindert Doppel-Taps. */
   busy: boolean;
+  /** Läuft gerade eine Suche? */
+  checking: boolean;
+  /**
+   * Was beim letzten Nachsehen herauskam.
+   *
+   * Das Feld gibt es, weil die App die Antwort SCHON HATTE und sie nur nirgends
+   * sagte: ohne Netz liefert `fetchDeployedVersion` schlicht `null`, und daraus
+   * wurde der Zustand `unbekannt` — in der Anzeige nicht zu unterscheiden von
+   * `aktuell`, bis auf ein Häkchen und einen `title`, den ein iPhone nie zeigt.
+   * Wer dann nichts sieht, sagt zu Recht: die App aktualisiert sich nicht.
+   */
+  lastCheck: "nie" | "ok" | "kein-netz";
   /**
    * Wurde die Leiste weggetippt? Sie bleibt weg, bis ein ANDERER Stand auftaucht —
    * die Versionsmarke oben zeigt den Stand weiter, die Auskunft geht nicht verloren.
@@ -39,6 +51,8 @@ interface UpdateStore {
   dismissedFor: string | null;
   swReady: () => void;
   setDeployed: (version: AppVersion | null) => void;
+  /** JETZT nachsehen — dieselbe Prüfung, die auch von allein läuft. */
+  lookNow: () => Promise<void>;
   dismiss: () => void;
   setEnv: (env: UpdateEnv) => void;
   apply: () => Promise<void>;
@@ -50,9 +64,34 @@ const store = create<UpdateStore>((set, get) => {
     swWaiting: false,
     deployed: null,
     busy: false,
+    checking: false,
+    lastCheck: "nie",
     dismissedFor: null,
 
     setEnv: (next) => void (env = next),
+
+    /*
+      EINE Stelle sieht nach, und beide Auslöser benutzen sie: der Zeitgeber in
+      `useVersionWatch` und der Knopf in der Versionsanzeige. Zwei Fassungen wären
+      zwei Wahrheiten, und die eine würde beim nächsten Umbau vergessen.
+
+      Gefragt werden BEIDE Meldewege: die Versionsdatei auf dem Server UND der
+      Service Worker. Nur die Datei zu lesen hieße, den Stand zu kennen und den
+      Weg dorthin nicht angestoßen zu haben — genau die Trennung, an der dieses
+      Kapitel schon einmal gescheitert ist.
+    */
+    lookNow: async () => {
+      if (get().checking) return;
+      set({ checking: true });
+      try {
+        const deployed = await fetchDeployedVersion();
+        if (deployed !== null) set({ deployed, lastCheck: "ok" });
+        else set({ lastCheck: "kein-netz" });
+        await env?.check();
+      } finally {
+        set({ checking: false });
+      }
+    },
     swReady: () => set({ swWaiting: true, dismissedFor: null }),
     setDeployed: (version) => set({ deployed: version }),
     dismiss: () => set({ dismissedFor: updateKey(get()) }),
@@ -125,14 +164,9 @@ function fallbackEnv(): UpdateEnv {
  * —, bei dem prüfte überhaupt niemand.
  */
 export function useVersionWatch(): void {
-  const setDeployed = store((s) => s.setDeployed);
+  const lookNow = store((s) => s.lookNow);
   useEffect(() => {
-    let alive = true;
-    const check = () => {
-      void fetchDeployedVersion().then((deployed) => {
-        if (alive && deployed !== null) setDeployed(deployed);
-      });
-    };
+    const check = () => void lookNow();
     check();
     const onVisible = () => {
       if (document.visibilityState === "visible") check();
@@ -141,12 +175,11 @@ export function useVersionWatch(): void {
     window.addEventListener("online", check);
     const timer = window.setInterval(check, UPDATE_CHECK_INTERVAL_MS);
     return () => {
-      alive = false;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", check);
       window.clearInterval(timer);
     };
-  }, [setDeployed]);
+  }, [lookNow]);
 }
 
 /**
