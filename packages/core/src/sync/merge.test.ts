@@ -4,6 +4,7 @@ import {
   conflictCopyName,
   conflictSource,
   conflictOriginKind,
+  fileCopyId,
   CONFLICT_FROM_FILE,
   conflictOrigin,
   isConflictCopy,
@@ -694,7 +695,12 @@ describe("conflictOriginKind", () => {
       .toEqual({ kind: "auftrag", geraet: undefined });
   });
 
-  it("Datei: das Wort aus dem Anhaengsel", () => {
+  it("Datei: die harte Spur in der Kennung", () => {
+    expect(conflictOriginKind(kopie(fileCopyId("hike", "zufall-1"), "Hike (Konflikt Datei, 2026-12-02)")))
+      .toEqual({ kind: "datei", geraet: undefined });
+  });
+
+  it("Datei: das Wort aus dem Anhaengsel als Rueckfall ohne Spur", () => {
     expect(conflictOriginKind(kopie("frisch-1", conflictCopyName("Hike", CONFLICT_FROM_FILE, "2026-12-02"))))
       .toEqual({ kind: "datei", geraet: undefined });
   });
@@ -708,6 +714,34 @@ describe("conflictOriginKind", () => {
     // Die Kennung ist die harte Spur; ein Geraetename ist frei waehlbar.
     expect(conflictOriginKind(kopie("hike--sl-x", "Hike (Konflikt Datei, 2026-12-02)")).kind)
       .toBe("auftrag");
+  });
+});
+
+describe("Die Datei-Kopie findet ihren Bogen ueber die Spur", () => {
+  /*
+    Ohne Spur raet `conflictOrigin` am NAMEN — und wer zwei Boegen gleich nennt,
+    bekaeme die Ausruestung in den falschen geschrieben. Geprueft wird deshalb
+    genau der boese Fall: zwei Boegen desselben Namens.
+  */
+  const bogen = (id: string, name: string) => ({ id, name, deletedAt: undefined });
+
+  it("die Spur gewinnt vor dem gleichen Namen", () => {
+    const echt = bogen("hike-2", "Hike");
+    const fremd = bogen("hike-1", "Hike");
+    const kopie = bogen(fileCopyId("hike-2", "zufall"), "Hike (Konflikt Datei, 2026-12-02)");
+    expect(conflictOrigin(kopie, [fremd, echt, kopie])?.id).toBe("hike-2");
+  });
+
+  it("ohne Spur bleibt der Name — und trifft dann den ersten", () => {
+    const kopie = bogen("frisch", "Hike (Konflikt iPhone, 2026-07-27)");
+    const erster = bogen("hike-1", "Hike");
+    expect(conflictOrigin(kopie, [erster, bogen("hike-2", "Hike"), kopie])?.id).toBe("hike-1");
+  });
+
+  it("zeigt die Spur ins Leere, faellt sie auf den Namen zurueck", () => {
+    // Der Bogen wurde geloescht, die Kopie bleibt — sie soll trotzdem etwas finden.
+    const kopie = bogen(fileCopyId("weg", "zufall"), "Hike (Konflikt Datei, 2026-12-02)");
+    expect(conflictOrigin(kopie, [bogen("hike-1", "Hike"), kopie])?.id).toBe("hike-1");
   });
 });
 

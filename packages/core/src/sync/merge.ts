@@ -100,6 +100,32 @@ export function conflictCopyName(name: string, from: string, day: string): strin
 export const CONFLICT_FROM_FILE = "Datei";
 
 /**
+ * Die harte SPUR in der Kennung einer Kopie — und die eine Stelle, die beide kennt.
+ *
+ * `<kennung>--sl-<auftrag>` kommt aus einem Auftrag des Spielleiters
+ * (`group/orders.ts`), `<kennung>--datei-<zufall>` aus einer eingelesenen Datei
+ * (`importEnvelope`). Vor dem Trenner steht in beiden Faellen die Kennung des
+ * Bogens, zu dem die Kopie gehoert.
+ *
+ * Die Spur ist der Grund, warum die Rettungskarte ihren Bogen nicht am NAMEN
+ * raten muss. Wer zwei Boegen gleich nennt, bekaeme sonst die Ausruestung in den
+ * falschen geschrieben — und ueberschrieben wird dort wirklich.
+ */
+const COPY_TRAIL = /--(sl|datei)-/u;
+
+/** Woraus ist diese Kopie entstanden? `undefined`, wenn die Kennung nichts sagt. */
+function trailOf(id: string): { art: "sl" | "datei"; kennung: string } | undefined {
+  const treffer = COPY_TRAIL.exec(id);
+  if (treffer?.index === undefined || treffer.index <= 0) return undefined;
+  return { art: treffer[1] as "sl" | "datei", kennung: id.slice(0, treffer.index) };
+}
+
+/** Die Kennung einer Kopie, die aus einer eingelesenen DATEI entsteht. */
+export function fileCopyId(originId: string, zufall: string): string {
+  return `${originId}--datei-${zufall}`;
+}
+
+/**
  * WOHER kam diese Kopie? „Hike (Konflikt Datei, 2026-12-02)" → „Datei".
  *
  * Das Anhängsel IST der Aufschrieb der Herkunft — `conflictCopyName` schreibt ihn,
@@ -136,8 +162,16 @@ export function conflictOriginKind(copy: { id: string; name: string }): {
   kind: "auftrag" | "datei" | "abgleich";
   geraet: string | undefined;
 } {
+  const spur = trailOf(copy.id);
+  if (spur?.art === "sl") return { kind: "auftrag", geraet: undefined };
+  if (spur?.art === "datei") return { kind: "datei", geraet: undefined };
   const wort = conflictSource(copy.name);
-  if (copy.id.includes("--sl-")) return { kind: "auftrag", geraet: undefined };
+  /*
+    Der Name ist der RUECKFALL, nicht der erste Weg: eine Kopie aus der Fassung,
+    die vor der Spur ausgeliefert wurde, traegt nur das Anhaengsel. Ein Geraetename
+    ist dagegen frei waehlbar — wer sein iPad `Datei` nennt, soll trotzdem die
+    richtige Geschichte bekommen, und deshalb gewinnt die Kennung.
+  */
   if (wort === CONFLICT_FROM_FILE) return { kind: "datei", geraet: undefined };
   return { kind: "abgleich", geraet: wort };
 }
@@ -159,10 +193,13 @@ export function isConflictCopy(name: string): boolean {
  * 1. Die Kopie aus einem AUFTRAG des Spielleiters heißt `<kennung>--sl-<auftrag>`
  *    (siehe `group/orders.ts`). Der Teil davor IST der ursprüngliche Bogen — das
  *    ist die harte Herkunft, und sie wird zuerst gefragt.
+ *    Dasselbe gilt für die Kopie aus einer eingelesenen DATEI
+ *    (`<kennung>--datei-<zufall>`, siehe `fileCopyId`).
  * 2. Die Kopie aus dem GERÄTE-Abgleich bekommt eine frische Kennung
  *    (`crypto.randomUUID()` in `sync/sync.ts`) und hat damit gar keine Spur. Dort
  *    bleibt nur der Name ohne Anhängsel — weniger sicher, deshalb der zweite Weg
- *    und nicht der erste.
+ *    und nicht der erste. Wer zwei Bögen gleich NENNT, kann hier den falschen
+ *    treffen; mit Spur kann das nicht passieren.
  *
  * Gefunden wird nur ein Bogen, der SELBST keine Kopie ist und nicht gelöscht:
  * sonst zeigte der Rückweg von einer Kopie auf die nächste.
@@ -182,10 +219,9 @@ export function conflictOrigin<
   const taugt = (row: T) =>
     row.id !== copy.id && row.deletedAt === undefined && !isConflictCopy(row.name);
 
-  const trennung = copy.id.indexOf("--sl-");
-  if (trennung > 0) {
-    const kennung = copy.id.slice(0, trennung);
-    const treffer = all.find((row) => row.id === kennung && taugt(row));
+  const spur = trailOf(copy.id);
+  if (spur !== undefined) {
+    const treffer = all.find((row) => row.id === spur.kennung && taugt(row));
     if (treffer !== undefined) return treffer;
   }
 

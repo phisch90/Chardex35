@@ -3891,6 +3891,32 @@ fährt wirklich seinen Fall: `datei-ziel` ist der Bogen NACH dem Auftrag (zwei
 Waffenzeilen, rev 3), `datei-alt` die Datei vom anderen Gerät (dieselbe Kennung,
 rev 1, alle sieben Zeilen).
 
+### Und was die Gegenprüfung an der eigenen Runde gefunden hat: eine Kopie ohne Spur
+
+Die Rettungskarte muss wissen, zu WELCHEM Bogen eine Kopie gehört — sie schreibt dort
+wirklich hinein. `conflictOrigin` kennt dafür zwei Wege, und der zweite ist ein Raten:
+die harte Spur in der Kennung (`<kennung>--sl-<auftrag>`), sonst der NAME ohne
+Anhängsel. Die Kopie aus einer Datei hatte keine Spur — **wer zwei Bögen gleich nennt,
+hätte seine Ausrüstung in den falschen geschrieben bekommen.**
+
+Und das ist genau die Familie, gegen die diese Runde gebaut ist: **beim Anlegen der
+Kopie IST die Zugehörigkeit bekannt** (`incoming.id`), sie wurde nur weggeworfen und
+hinterher geraten. Etwas weiß es, und etwas anderes kann es nicht.
+
+Die Kopie heißt deshalb jetzt `<kennung>--datei-<zufall>` (`fileCopyId`), und beide
+Spuren werden an EINER Stelle gelesen (`trailOf` in `sync/merge.ts`) — zwei
+`indexOf`-Stellen wären zwei Wahrheiten, und die zweite bliebe beim nächsten Trenner
+stehen. Die Spur entscheidet auch über die ERZÄHLUNG: `conflictOriginKind` fragt sie
+vor dem Namen, und der Name bleibt als Rückfall für Kopien aus der Fassung, die vor
+der Spur ausgeliefert wurde.
+
+Drei Prüfungen halten das fest, und die erste ist die, auf die es ankommt: **zwei Bögen
+desselben Namens**, und die Kopie findet trotzdem ihren. Dazu die Gegenprobe, dass eine
+Spur ins Leere (der Bogen wurde gelöscht) auf den Namen zurückfällt statt nichts zu
+finden — sonst wäre aus einer Sicherung eine Sackgasse geworden. Im gebauten Bogen
+geprüft wird die KENNUNG in der Adresse und nicht ein Text: ein Name kann stimmen,
+während die Zuordnung falsch ist.
+
 ### Achtzehnte Falle: Links zählen ist nicht Bögen zählen
 
 Meine Sonde zählte die Karten der Liste über `a[href*="/charaktere/"]` und bekam

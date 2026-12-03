@@ -4,6 +4,7 @@ import {
   collectHomebrewClosure,
   CONFLICT_FROM_FILE,
   conflictCopyName,
+  fileCopyId,
   contentFingerprint,
   exportEnvelopeSchema,
   type Character,
@@ -223,7 +224,15 @@ export async function importEnvelope(raw: unknown): Promise<ImportResult> {
             Rettungskarte in der Liste wiedererkennt.
           */
           {
-            const kopie = crypto.randomUUID();
+            /*
+              Die Kennung traegt die HARTE Spur zum Bogen, zu dem die Datei gehoert
+              (`<kennung>--datei-<zufall>`). Ohne sie muesste die Rettungskarte ihr
+              Ziel am NAMEN raten — und wer zwei Boegen gleich nennt, bekaeme die
+              Ausruestung in den falschen geschrieben. Hier ist die Zugehoerigkeit
+              bekannt; sie wegzuwerfen und spaeter zu raten waere die Familie
+              "etwas weiss es, und etwas anderes kann es nicht".
+            */
+            const kopie = fileCopyId(incoming.id, crypto.randomUUID());
             await db.characters.put({
               ...incoming,
               id: kopie,

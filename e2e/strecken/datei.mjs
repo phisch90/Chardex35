@@ -140,6 +140,26 @@ for (const [groesse, width, height] of GROESSEN) {
   const nachZweitem = await boegen(page);
   bericht.check("und es kommt keine dritte Zeile dazu", nachZweitem === 2, `${nachZweitem}`);
 
+  /* ---------- Die Kopie traegt die harte Spur zu ihrem Bogen ---------- */
+  /*
+    Ohne sie muesste die Rettungskarte ihr Ziel am NAMEN raten — und wer zwei
+    Boegen gleich nennt, bekaeme die Ausruestung in den falschen geschrieben.
+    Geprueft wird die Kennung in der Adresse, nicht ein Text: ein Name kann
+    stimmen, waehrend die Zuordnung falsch ist.
+  */
+  const kennungen = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href*="/charaktere/"]')]
+      .map((a) => /\/charaktere\/([0-9a-z-]{8,})$/i.exec(a.getAttribute("href") ?? "")?.[1])
+      .filter((id) => id !== undefined),
+  );
+  const spur = kennungen.find((id) => id.includes("--datei-"));
+  bericht.check("die Kopie traegt die Spur in der Kennung", spur !== undefined, kennungen.join(" | "));
+  bericht.check(
+    "und davor steht die Kennung des Bogens, zu dem sie gehoert",
+    spur !== undefined && spur.startsWith(`${ZIEL}--datei-`),
+    spur ?? "-",
+  );
+
   /* ---------- Und die Rettungskarte greift auf die Kopie aus der Datei ---------- */
   /*
     Der eigentliche Zweck des Behaltens. Ohne diesen Teil waere die Kopie nur eine
@@ -184,4 +204,4 @@ for (const [groesse, width, height] of GROESSEN) {
   await ctx.close();
 }
 
-bericht.done(57);
+bericht.done(63);
